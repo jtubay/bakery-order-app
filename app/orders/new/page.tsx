@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { BakeryOrder } from "@/types/order";
 
 export default function NewOrderPage() {
   const [formData, setFormData] = useState({
@@ -30,11 +31,61 @@ export default function NewOrderPage() {
     }));
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  event.preventDefault();
 
-    console.log("New order:", formData);
+  const totalPrice = Number(formData.totalPrice);
+  const amountPaid = Number(formData.amountPaid || 0);
+
+  let paymentStatus: BakeryOrder["paymentStatus"] = "unpaid";
+
+  if (amountPaid >= totalPrice && totalPrice > 0) {
+    paymentStatus = "paid";
+  } else if (amountPaid > 0) {
+    paymentStatus = "partial";
   }
+
+  const now = new Date().toISOString();
+
+  const newOrder: BakeryOrder = {
+    id: crypto.randomUUID(),
+
+    customerName: formData.customerName,
+    phone: formData.phone,
+    email: formData.email || undefined,
+
+    orderName: formData.orderName,
+    description: formData.description,
+
+    pickupDate: formData.pickupDate,
+    pickupTime: formData.pickupTime,
+
+    completionStatus: "due",
+    paymentStatus,
+
+    totalPrice,
+    amountPaid,
+
+    allergyNotes: formData.allergyNotes || undefined,
+    internalNotes: formData.internalNotes || undefined,
+
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const existingOrders = JSON.parse(
+    localStorage.getItem("bakery-orders") || "[]"
+  ) as BakeryOrder[];
+
+  const updatedOrders = [...existingOrders, newOrder];
+
+  localStorage.setItem(
+    "bakery-orders",
+    JSON.stringify(updatedOrders)
+  );
+
+  console.log("Saved order:", newOrder);
+}
 
   return (
     <div className="space-y-8">
