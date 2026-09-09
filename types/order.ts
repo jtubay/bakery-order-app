@@ -16,6 +16,7 @@ export interface BakeryOrder {
   pickupTime: string;
 
   completionStatus: CompletionStatus;
+  paymentStatus: PaymentStatus;
 
   totalPrice: number;
   amountPaid: number;
