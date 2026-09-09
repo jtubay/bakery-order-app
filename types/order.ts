@@ -1,0 +1,28 @@
+export type CompletionStatus = "due" | "done";
+
+export type PaymentStatus = "unpaid" | "partial" | "paid";
+
+export interface BakeryOrder {
+  id: string;
+
+  customerName: string;
+  phone: string;
+  email?: string;
+
+  orderName: string;
+  description: string;
+
+  pickupDate: string;
+  pickupTime: string;
+
+  completionStatus: CompletionStatus;
+
+  totalPrice: number;
+  amountPaid: number;
+
+  allergyNotes?: string;
+  internalNotes?: string;
+
+  createdAt: string;
+  updatedAt: string;
+}
