@@ -1,56 +1,10 @@
+"use client";
 import Link from "next/link";
-import { Bell, Plus } from "lucide-react";
 import DailySummary from "@/components/dashboard/DailySummary";
-
-export default function TodayPage() {
-  return (
-    <div className="space-y-8">
-      <header className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="font-serif text-3xl font-semibold sm:text-4xl">
-            Good afternoon, Jean!
-          </h1>
-
-          <p className="mt-2 text-[var(--muted)]">
-            Here&apos;s what&apos;s happening in the bakery today.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            aria-label="Notifications"
-            className="relative hidden rounded-xl p-3 hover:bg-white lg:block"
-          >
-            <Bell size={25} />
-
-            <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--maroon)] px-1 text-xs text-white">
-              3
-            </span>
-          </button>
-
-          <Link
-            href="/orders/new"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--maroon)] px-5 py-3 font-medium text-white hover:opacity-90 sm:w-auto"
-          >
-            <Plus size={21} />
-            New Order
-          </Link>
-        </div>
-      </header>
-
-      <DailySummary
-        totalOrders={6}
-        dueOrders={4}
-        doneOrders={2}
-        outstandingBalance={185}
-      />
-
-      <section className="rounded-2xl border border-dashed border-[var(--border)] bg-white p-10 text-center">
-        <p className="text-[var(--muted)]">
-          Today&apos;s due and completed orders will go here next.
-        </p>
-      </section>
-    </div>
-  );
+import OrderCard from "@/components/orders/OrderCard";
+import { useOrders } from "@/lib/order-store";
+import { todayKey,sorted,balance } from "@/lib/order-domain";
+export default function TodayPage(){
+ const {orders,error,ready}=useOrders(); const today=todayKey(); const daily=sorted(orders.filter(o=>o.pickupDate===today)); const overdue=sorted(orders.filter(o=>o.pickupDate<today&&o.completionStatus==="due"));
+ return <div className="space-y-6"><header className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="font-serif text-3xl font-semibold">Today at the bakery</h1><p className="text-[var(--muted)]">{today} · Charlotte</p></div><Link href="/orders/new" className="rounded-xl bg-[var(--maroon)] px-5 py-3 text-white">New order</Link></header>{error?<p role="alert">{error}</p>:!ready?<p>Loading orders…</p>:<><DailySummary totalOrders={daily.length} dueOrders={daily.filter(o=>o.completionStatus==="due").length} doneOrders={daily.filter(o=>o.completionStatus==="done").length} outstandingBalance={daily.reduce((sum,o)=>sum+Math.round(balance(o)*100),0)/100}/>{overdue.length>0&&<section className="space-y-3"><h2 className="text-xl font-semibold text-red-700">Overdue pickups ({overdue.length})</h2><div className="grid gap-3 md:grid-cols-2">{overdue.map(o=><OrderCard key={o.id} order={o}/>)}</div></section>}<section className="space-y-3"><h2 className="text-xl font-semibold">Today&apos;s pickups</h2>{daily.length?<div className="grid gap-3 md:grid-cols-2">{daily.map(o=><OrderCard key={o.id} order={o}/>)}</div>:<p className="rounded-xl bg-white p-6">No pickups scheduled today.</p>}</section></>}</div>;
 }

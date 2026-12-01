@@ -42,7 +42,7 @@ export default function DesktopSidebar() {
       return pathname === "/";
     }
 
-    return pathname.startsWith(href);
+    return pathname === href || (href === "/orders" && pathname.startsWith("/orders/") && pathname !== "/orders/new");
   }
 
   return (

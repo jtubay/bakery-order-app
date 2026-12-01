@@ -40,7 +40,7 @@ export default function MobileNavigation() {
       return pathname === "/";
     }
 
-    return pathname.startsWith(href);
+    return pathname === href || (href === "/orders" && pathname.startsWith("/orders/") && pathname !== "/orders/new");
   }
 
   return (
