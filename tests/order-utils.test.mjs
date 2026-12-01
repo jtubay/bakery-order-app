@@ -28,3 +28,9 @@ test("currency formatting preserves cents", () => {
 test("currency formatting includes grouping", () => {
   assert.equal(formatCurrency(1234.56), "$1,234.56");
 });
+
+import { cents, balance, todayKey } from "../lib/order-domain.ts";
+test("money parsing preserves cents", () => assert.equal(cents("12.35"),1235));
+test("invalid money is rejected", () => { for (const value of ["-1","1.001","NaN",""]) assert.throws(()=>cents(value)); });
+test("balance avoids floating point subtraction errors",()=>assert.equal(balance(order(0.3,0.1)),0.2));
+test("pickup date follows Charlotte timezone",()=>assert.equal(todayKey(new Date("2026-12-02T02:00:00Z")),"2026-12-01"));
