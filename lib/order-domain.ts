@@ -12,3 +12,24 @@ export function cents(value: string) {
 }
 export function balance(order: BakeryOrder) { return Math.max(0, Math.round(order.totalPrice * 100) - Math.round(order.amountPaid * 100)) / 100; }
 export function sorted(orders: BakeryOrder[]) { return [...orders].sort((a,b) => (a.pickupDate+a.pickupTime).localeCompare(b.pickupDate+b.pickupTime)); }
+
+export function groupByPickupDate(orders: BakeryOrder[]) {
+  const groups = new Map<string, BakeryOrder[]>();
+  for (const order of sorted(orders)) {
+    const group = groups.get(order.pickupDate) ?? [];
+    group.push(order);
+    groups.set(order.pickupDate, group);
+  }
+  return Array.from(groups, ([date, orders]) => ({ date, orders }));
+}
+export function pickupStatus(order: BakeryOrder, today: string) {
+  if (order.completionStatus === "done") return "Completed";
+  return order.pickupDate < today ? "Overdue" : order.pickupDate === today ? "Due today" : "Upcoming";
+}
+export function pickupDateLabel(date: string, today: string) {
+  const tomorrow = new Date(today + "T00:00:00Z");
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const prefix = date === today ? "Today — " : date === tomorrow.toISOString().slice(0, 10) ? "Tomorrow — " : "";
+  const parsed = new Date(date + "T00:00:00Z");
+  return prefix + (Number.isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", year:"numeric", timeZone:"UTC"}));
+}
