@@ -1,36 +1,29 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Jonny's Bakery Orders
 
-## Getting Started
+Next.js application for managing bakery orders. The current implementation is a prototype using browser-local storage; do not enter real customer information.
 
-First, run the development server:
+## Development
 
-```bash
+Use Node.js 22 (latest patch) and npm.
+
+```sh
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Quality checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
 
-## Learn More
+Unit tests use the Node.js test runner and TypeScript type stripping. Tests currently cover existing order utility functions, not the browser UI. No additional test dependencies are required.
 
-To learn more about Next.js, take a look at the following resources:
+GitHub Actions runs these checks on pull requests targeting main and pushes to main. Repository administrators should require the **Quality checks** status check and pull requests before merging to main. The workflow alone does not enforce branch protection.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Create a feature branch for changes and open a pull request. Do not merge until checks and human review are complete.
