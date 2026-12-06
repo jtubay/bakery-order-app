@@ -109,7 +109,13 @@ export async function GET() {
     const orders: BakeryOrder[] = [];
     for (;;) {
       const response = await database(query);
-      if (!response.ok) return reply({ error: "Unable to load shared orders." }, 502);
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        const code = typeof problem?.code === "string" && /^[A-Z0-9_]{1,32}$/.test(problem.code)
+          ? problem.code
+          : undefined;
+        return reply({ error: "Unable to load shared orders.", upstreamStatus: response.status, code }, 502);
+      }
       const rows: OrderRow[] = await response.json();
       orders.push(...rows.map(toOrder));
       if (rows.length < pageSize) return reply(orders);
