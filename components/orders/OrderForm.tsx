@@ -16,7 +16,7 @@ export default function OrderForm({ order }: { order?: BakeryOrder }) {
  const [error,setError] = useState("");
  const [busy,setBusy] = useState(false);
  const locked = useRef(false);
- function submit(e: React.FormEvent<HTMLFormElement>) {
+ async function submit(e: React.FormEvent<HTMLFormElement>) {
   e.preventDefault();
   if (locked.current) return;
   locked.current = true; setBusy(true); setError("");
@@ -28,7 +28,7 @@ export default function OrderForm({ order }: { order?: BakeryOrder }) {
    for (const [key,label,,required] of fields) if (required && !v(key)) throw new Error(label+" is required.");
    const now = new Date().toISOString();
    const id = order?.id ?? (globalThis.crypto?.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4)), n=>n.toString(16).padStart(8,"0")).join(""));
-   saveOrder({ id, customerName:v("customerName"),phone:v("phone"),email:v("email")||undefined,orderName:v("orderName"),description:v("description"),pickupDate:v("pickupDate"),pickupTime:v("pickupTime"),totalPrice:total/100,amountPaid:paid/100,paymentStatus:paid===total?"paid":paid>0?"partial":"unpaid",completionStatus:order?.completionStatus??"due",allergyNotes:v("allergyNotes")||undefined,internalNotes:v("internalNotes")||undefined,createdAt:order?.createdAt??now,updatedAt:now },order?.updatedAt);
+   await saveOrder({ id, customerName:v("customerName"),phone:v("phone"),email:v("email")||undefined,orderName:v("orderName"),description:v("description"),pickupDate:v("pickupDate"),pickupTime:v("pickupTime"),totalPrice:total/100,amountPaid:paid/100,paymentStatus:paid===total?"paid":paid>0?"partial":"unpaid",completionStatus:order?.completionStatus??"due",allergyNotes:v("allergyNotes")||undefined,internalNotes:v("internalNotes")||undefined,createdAt:order?.createdAt??now,updatedAt:now },order?.updatedAt);
    router.push("/orders?"+(order?"updated":"created")+"=1");
   } catch (e) { setError(e instanceof Error?e.message:"Unable to save order."); locked.current=false;setBusy(false); }
  }

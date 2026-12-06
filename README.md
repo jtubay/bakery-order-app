@@ -27,3 +27,17 @@ Unit tests use the Node.js test runner and TypeScript type stripping. Tests curr
 GitHub Actions runs these checks on pull requests targeting main and pushes to main. Repository administrators should require the **Quality checks** status check and pull requests before merging to main. The workflow alone does not enforce branch protection.
 
 Create a feature branch for changes and open a pull request. Do not merge until checks and human review are complete.
+
+## Shared orders pilot
+
+For a protected preview deployment, set `NEXT_PUBLIC_ORDERS_STORAGE=supabase`,
+`SUPABASE_URL` to the project's API URL, and `SUPABASE_SECRET_KEY` to a
+server-only Supabase secret key. Configure the variables for **Preview** and
+redeploy. Use dummy orders. Access to this deployment must be restricted at the
+hosting layer while the app has no employee sign-in.
+
+The pilot expects the Supabase `public.orders` table, including the generated
+`payment_status` column, and read/write grants for `service_role`. Existing
+browser-only orders are not imported. Without the storage flag, the app uses
+browser storage. In shared mode, reopen the orders screen or refresh it to pick
+up changes from another device.
