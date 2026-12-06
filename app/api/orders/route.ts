@@ -8,13 +8,13 @@ function reply(body: unknown, status = 200) {
   return Response.json(body, { status, headers: noCache });
 }
 
-function database(query: URLSearchParams, init?: RequestInit) {
+async function database(query: URLSearchParams, init?: RequestInit) {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
   if (process.env.NEXT_PUBLIC_ORDERS_STORAGE !== "supabase" || !url || !key) {
     throw new Error("Shared order storage is unavailable.");
   }
-  return fetch(new URL(`/rest/v1/orders?${query}`, url), {
+  const response = await fetch(new URL(`/rest/v1/orders?${query}`, url), {
     ...init,
     cache: "no-store",
     redirect: "error",
@@ -25,6 +25,14 @@ function database(query: URLSearchParams, init?: RequestInit) {
       Prefer: "return=representation",
     },
   });
+  if (!response.ok) {
+    const error = await response.clone().json().catch(() => null);
+    const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,32}$/.test(error.code)
+      ? error.code
+      : undefined;
+    console.error("Supabase orders request failed", { status: response.status, code });
+  }
+  return response;
 }
 
 function orderFields(input: Record<string, unknown>) {
