@@ -19,8 +19,8 @@ export function getPaymentStatus(order: BakeryOrder): PaymentStatus {
   return "paid";
 }
 
-export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-US", {
+export function formatCurrency(amount: number, locale = "en-US"): string {
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: "USD",
   }).format(amount);

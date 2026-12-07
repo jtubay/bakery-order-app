@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -26,13 +27,14 @@ const navigation = [
     icon: ClipboardList,
   },
   {
-    label: "New Order",
+    label: "New order",
     href: "/orders/new",
     icon: PlusCircle,
   },
 ];
 
 export default function MobileNavigation() {
+  const { t } = useLanguage();
   const pathname = usePathname();
 
   function isActive(href: string) {
@@ -59,7 +61,7 @@ export default function MobileNavigation() {
             }
           >
             <Icon size={22} />
-            <span>{label}</span>
+            <span>{t(label)}</span>
           </Link>
         );
       })}

@@ -26,10 +26,10 @@ export function pickupStatus(order: BakeryOrder, today: string) {
   if (order.completionStatus === "done") return "Completed";
   return order.pickupDate < today ? "Overdue" : order.pickupDate === today ? "Due today" : "Upcoming";
 }
-export function pickupDateLabel(date: string, today: string) {
+export function pickupDateLabel(date: string, today: string, locale = "en-US", translate = (label: string) => label) {
   const tomorrow = new Date(today + "T00:00:00Z");
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-  const prefix = date === today ? "Today — " : date === tomorrow.toISOString().slice(0, 10) ? "Tomorrow — " : "";
+  const prefix = date === today ? translate("Today") + " — " : date === tomorrow.toISOString().slice(0, 10) ? translate("Tomorrow") + " — " : "";
   const parsed = new Date(date + "T00:00:00Z");
-  return prefix + (Number.isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", year:"numeric", timeZone:"UTC"}));
+  return prefix + (Number.isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString(locale, {weekday:"long", month:"long", day:"numeric", year:"numeric", timeZone:"UTC"}));
 }

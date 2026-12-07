@@ -85,7 +85,50 @@ export async function saveOrder(order: BakeryOrder, expectedUpdatedAt?: string) 
   if (current.error) throw new Error(current.error);
   const existing = current.orders.find(o => o.id === order.id);
   if (expectedUpdatedAt !== undefined && existing?.updatedAt !== expectedUpdatedAt) throw new Error("Order changed. Reopen it before saving.");
-  const next = existing ? current.orders.map(o => o.id === order.id ? order : o) : [...current.orders, order];
-  localStorage.setItem(KEY, JSON.stringify(next));
+  const next = existing ? current.orders.map(o => o.id === order.id ? { ...o, ...order } : o) : [...current.orders, order];
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "QuotaExceededError") {
+      throw new Error("Phone or tablet storage is full. Try a smaller photo or use shared storage.");
+    }
+    throw error;
+  }
   listeners.forEach(fn => fn());
+}
+
+export async function deleteOrder(id: string, expectedUpdatedAt: string) {
+  if (shared) {
+    const response = await fetch("/api/orders", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, expectedUpdatedAt }),
+    });
+    if (response.status === 409) {
+      void refreshOrders();
+      throw new Error("Order changed or was deleted. Refresh and try again.");
+    }
+    if (!response.ok) throw new Error("Unable to delete order.");
+    await refreshOrders();
+    return;
+  }
+
+  const current = read();
+  if (current.error) throw new Error(current.error);
+  const existing = current.orders.find(order => order.id === id);
+  if (!existing || existing.updatedAt !== expectedUpdatedAt) {
+    throw new Error("Order changed or was deleted. Refresh and try again.");
+  }
+  localStorage.setItem(KEY, JSON.stringify(current.orders.filter(order => order.id !== id)));
+  listeners.forEach(fn => fn());
+}
+
+
+export async function loadDesignPhoto(order: BakeryOrder, signal: AbortSignal) {
+  if (!shared) return order.designPhoto ?? null;
+  const query = new URLSearchParams({ photo: order.id });
+  const response = await fetch(`/api/orders?${query}`, { cache: "no-store", signal });
+  if (!response.ok) throw new Error("Unable to load the photo.");
+  const { photo } = await response.json();
+  return photo as string | null;
 }

@@ -1,8 +1,14 @@
+import { isDesignPhoto } from "@/lib/design-photo";
 import { cents } from "@/lib/order-domain";
 import type { BakeryOrder } from "@/types/order";
 
 const noCache = { "Cache-Control": "no-store" };
 const pageSize = 500;
+const orderColumns = [
+  "id", "customer_name", "phone", "email", "order_name", "description", "pickup_date",
+  "pickup_time", "total_price", "amount_paid", "completion_status", "payment_status",
+  "internal_notes", "created_at", "updated_at",
+].join(",");
 
 function reply(body: unknown, status = 200) {
   return Response.json(body, { status, headers: noCache });
@@ -59,6 +65,10 @@ function orderFields(input: Record<string, unknown>) {
   const total = cents(String(input.totalPrice));
   const paid = cents(String(input.amountPaid));
   if (paid > total) throw new Error("Amount paid cannot exceed total price.");
+  const photo = input.designPhoto;
+  if (photo !== undefined && photo !== null && !isDesignPhoto(photo)) {
+    throw new Error("Unable to prepare this photo.");
+  }
   return {
     customer_name: field("customerName"),
     phone: field("phone"),
@@ -70,7 +80,7 @@ function orderFields(input: Record<string, unknown>) {
     total_price: total / 100,
     amount_paid: paid / 100,
     completion_status: completionStatus as BakeryOrder["completionStatus"],
-    allergy_notes: field("allergyNotes", 4000, false),
+    design_photo: photo,
     internal_notes: field("internalNotes", 4000, false),
   };
 }
@@ -96,16 +106,30 @@ function toOrder(row: OrderRow): BakeryOrder {
     amountPaid: row.amount_paid,
     paymentStatus: row.payment_status,
     completionStatus: row.completion_status,
-    allergyNotes: row.allergy_notes ?? undefined,
+    designPhoto: isDesignPhoto(row.design_photo) ? row.design_photo : undefined,
     internalNotes: row.internal_notes ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const photoId = new URL(request.url).searchParams.get("photo");
   try {
-    const query = new URLSearchParams({ order: "id.asc", limit: String(pageSize) });
+    if (photoId !== null) {
+      if (!validId(photoId)) return reply({ error: "Invalid order ID." }, 400);
+      const query = new URLSearchParams({ id: `eq.${photoId}`, select: "design_photo" });
+      const response = await database(query);
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        if (problem?.code === "42703") return reply({ photo: null });
+        return reply({ error: "Unable to load the photo." }, 502);
+      }
+      const [row] = await response.json();
+      if (!row) return reply({ error: "Order not found." }, 404);
+      return reply({ photo: isDesignPhoto(row.design_photo) ? row.design_photo : null });
+    }
+    const query = new URLSearchParams({ select: orderColumns, order: "id.asc", limit: String(pageSize) });
     const orders: BakeryOrder[] = [];
     for (;;) {
       const response = await database(query);
@@ -126,6 +150,16 @@ export async function GET() {
   }
 }
 
+function validId(id: unknown): id is string {
+  return typeof id === "string" && /^(?:[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{32})$/i.test(id);
+}
+
+function validVersion(version: unknown): version is string {
+  return typeof version === "string"
+    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(version)
+    && Number.isFinite(Date.parse(version));
+}
+
 export async function POST(request: Request) {
   if (request.headers.get("Sec-Fetch-Site") === "cross-site") {
     return reply({ error: "Invalid request origin." }, 403);
@@ -140,14 +174,8 @@ export async function POST(request: Request) {
   try {
     const { order, expectedUpdatedAt: version } = await request.json();
     id = order.id;
-    if (typeof id !== "string" || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$|^[\da-f]{32}$/i.test(id)) {
-      throw new Error("Invalid order ID.");
-    }
-    if (version !== undefined && (typeof version !== "string"
-      || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(version)
-      || !Number.isFinite(Date.parse(version)))) {
-      throw new Error("Invalid order version.");
-    }
+    if (!validId(id)) throw new Error("Invalid order ID.");
+    if (version !== undefined && !validVersion(version)) throw new Error("Invalid order version.");
     expectedUpdatedAt = version;
     fields = orderFields(order);
   } catch (error) {
@@ -170,11 +198,46 @@ export async function POST(request: Request) {
         : { ...fields, id }),
     });
     if (response.status === 409) return reply({ error: "This order already exists. Reopen it before saving." }, 409);
-    if (!response.ok) return reply({ error: "Unable to save the shared order." }, 502);
+    if (!response.ok) {
+      if (fields.design_photo !== undefined) {
+        const problem = await response.json().catch(() => null);
+        if (problem?.code === "PGRST204") return reply({ error: "Photo storage is unavailable." }, 503);
+      }
+      return reply({ error: "Unable to save the shared order." }, 502);
+    }
     const [saved]: OrderRow[] = await response.json();
     if (!saved) return reply({ error: "Order changed. Reopen it before saving." }, 409);
     return reply(toOrder(saved), isUpdate ? 200 : 201);
   } catch {
     return reply({ error: "Unable to save the shared order." }, 503);
+  }
+}
+
+export async function DELETE(request: Request) {
+  if (request.headers.get("Sec-Fetch-Site") === "cross-site") {
+    return reply({ error: "Invalid request origin." }, 403);
+  }
+  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
+    return reply({ error: "Expected a JSON order." }, 415);
+  }
+
+  const input = await request.json().catch(() => null);
+  if (!validId(input?.id) || !validVersion(input?.expectedUpdatedAt)) {
+    return reply({ error: "Invalid order." }, 400);
+  }
+
+  try {
+    const query = new URLSearchParams({
+      id: `eq.${input.id}`,
+      updated_at: `eq.${input.expectedUpdatedAt}`,
+      select: "id",
+    });
+    const response = await database(query, { method: "DELETE" });
+    if (!response.ok) return reply({ error: "Unable to delete order." }, 502);
+    const [deleted] = await response.json();
+    if (!deleted) return reply({ error: "Order changed or was deleted. Refresh and try again." }, 409);
+    return new Response(null, { status: 204, headers: noCache });
+  } catch {
+    return reply({ error: "Unable to delete order." }, 503);
   }
 }

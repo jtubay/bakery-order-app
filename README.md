@@ -41,3 +41,8 @@ The pilot expects the Supabase `public.orders` table, including the generated
 browser-only orders are not imported. Without the storage flag, the app uses
 browser storage. In shared mode, reopen the orders screen or refresh it to pick
 up changes from another device.
+
+Apply [the design photo migration](supabase/migrations/20261207000000_add_order_design_photo.sql)
+in the pilot project's Supabase SQL editor before testing shared photo uploads.
+The app compresses one optional JPEG reference per order and stores it with
+the order, so replacing or deleting the order also removes the previous photo.
