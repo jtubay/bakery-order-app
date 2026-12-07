@@ -1,14 +1,96 @@
 "use client";
-import { useParams } from "next/navigation";
+
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
-import { useOrders,saveOrder } from "@/lib/order-store";
+import { deleteOrder, saveOrder, useOrders } from "@/lib/order-store";
+import { useLanguage } from "@/lib/language";
 import OrderForm from "@/components/orders/OrderForm";
-export default function OrderDetail(){
- const {orderId}=useParams<{orderId:string}>(); const {orders,error,ready}=useOrders(); const [message,setMessage]=useState("");
- const order=orders.find(o=>o.id===orderId);
- if(error)return <p role="alert">{error}</p>;
- if(!ready)return <p>Loading order…</p>;
- if(!order)return <div><p>Order not found.</p><Link href="/orders">Back to orders</Link></div>;
- return <div className="space-y-5"><Link href="/orders" className="underline">Back to orders</Link><h1 className="font-serif text-3xl font-semibold">{order.orderName}</h1><div className="flex flex-wrap items-center gap-3"><span>Status: {order.completionStatus}</span><button className="rounded-xl bg-[var(--navy)] px-5 py-3 text-white" onClick={()=>{try{saveOrder({...order,completionStatus:order.completionStatus==="done"?"due":"done",updatedAt:new Date().toISOString()},order.updatedAt);setMessage("Status updated.");}catch(e){setMessage(e instanceof Error?e.message:"Unable to update.");}}}>{order.completionStatus==="done"?"Reopen order":"Mark completed"}</button></div><p role="status">{message}</p><OrderForm key={order.updatedAt} order={order}/></div>;
+
+export default function OrderDetail() {
+  const { orderId } = useParams<{ orderId: string }>();
+  const router = useRouter();
+  const { orders, error, ready } = useOrders();
+  const { t } = useLanguage();
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState<"status" | "delete" | null>(null);
+  const [deleteVersion, setDeleteVersion] = useState<string | null>(null);
+  const order = orders.find(item => item.id === orderId);
+
+  if (error) return <p role="alert">{t(error)}</p>;
+  if (!ready) return <p>{t("Loading order…")}</p>;
+  if (!order) {
+    if (busy === "delete") return <p role="status">{t("Deleting…")}</p>;
+    return <div><p>{t("Order not found.")}</p><Link href="/orders">{t("Back to orders")}</Link></div>;
+  }
+
+  const current = order;
+  const completed = current.completionStatus === "done";
+
+  async function toggleCompletion() {
+    setBusy("status");
+    setMessage("");
+    try {
+      await saveOrder({
+        ...current,
+        completionStatus: completed ? "due" : "done",
+        updatedAt: new Date().toISOString(),
+      }, current.updatedAt);
+      setMessage("Status updated.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to update.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function removeOrder(version: string) {
+    setBusy("delete");
+    setMessage("");
+    try {
+      await deleteOrder(current.id, version);
+      router.replace("/orders");
+    } catch {
+      setMessage("Unable to delete order.");
+      setDeleteVersion(null);
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <Link href="/orders" className="underline">{t("Back to orders")}</Link>
+      <h1 className="font-serif text-3xl font-semibold">{current.orderName}</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <span>{t("Status")}: {t(completed ? "Completed" : "Due")}</span>
+        <button className="rounded-xl bg-[var(--navy)] px-5 py-3 text-white disabled:opacity-50"
+          disabled={busy !== null || deleteVersion !== null} onClick={toggleCompletion}>
+          {t(completed ? "Reopen order" : "Mark completed")}
+        </button>
+        {!deleteVersion && (
+          <button className="rounded-xl border border-red-700 px-4 py-2 text-red-700 disabled:opacity-50"
+            disabled={busy !== null} onClick={() => setDeleteVersion(current.updatedAt)}>
+            {t("Delete order")}
+          </button>
+        )}
+      </div>
+      {deleteVersion && (
+        <section aria-label={t("Delete order")} className="space-y-3 rounded-xl border border-red-300 bg-white p-4">
+          <p>{t("Delete this order permanently?")}</p>
+          <div className="flex flex-wrap gap-3">
+            <button type="button" disabled={busy !== null} onClick={() => void removeOrder(deleteVersion)}
+              className="rounded-lg bg-red-700 px-4 py-2 text-white disabled:opacity-50">
+              {t(busy === "delete" ? "Deleting…" : "Delete order")}
+            </button>
+            <button type="button" disabled={busy !== null} onClick={() => setDeleteVersion(null)}
+              className="rounded-lg border border-[var(--border)] px-4 py-2">
+              {t("Cancel")}
+            </button>
+          </div>
+        </section>
+      )}
+      {message && <p role="status">{t(message)}</p>}
+      <OrderForm key={current.updatedAt} order={current} disabled={busy !== null || deleteVersion !== null} />
+    </div>
+  );
 }

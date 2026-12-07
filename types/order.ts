@@ -21,7 +21,7 @@ export interface BakeryOrder {
   totalPrice: number;
   amountPaid: number;
 
-  allergyNotes?: string;
+  designPhoto?: string | null;
   internalNotes?: string;
 
   createdAt: string;

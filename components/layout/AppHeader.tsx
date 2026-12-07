@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, type ReactNode } from "react";
+import { useLanguage } from "@/lib/language";
 import DesktopSidebar from "./DesktopSidebar";
 import MobileHeader from "./MobileHeader";
 import MobileNavigation from "./MobileNavigation";
@@ -8,6 +11,9 @@ interface AppShellProps {
 }
 
 export default function AppShell({ children }: AppShellProps) {
+  const { language } = useLanguage();
+  useEffect(() => { document.documentElement.lang = language; }, [language]);
+
   return (
     <div className="min-h-screen lg:flex">
       <DesktopSidebar />

@@ -1,6 +1,8 @@
 "use client";
 
+import LanguageToggle from "./LanguageToggle";
 import Image from "next/image";
+import { useLanguage } from "@/lib/language";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -8,7 +10,6 @@ import {
   ClipboardList,
   Home,
   PlusCircle,
-  Settings,
 } from "lucide-react";
 
 const navigation = [
@@ -28,13 +29,14 @@ const navigation = [
     icon: ClipboardList,
   },
   {
-    label: "New Order",
+    label: "New order",
     href: "/orders/new",
     icon: PlusCircle,
   },
 ];
 
 export default function DesktopSidebar() {
+  const { t } = useLanguage();
   const pathname = usePathname();
 
   function isActive(href: string) {
@@ -77,7 +79,7 @@ export default function DesktopSidebar() {
                 className={active ? "text-[var(--gold)]" : ""}
               />
 
-              <span>{label}</span>
+              <span>{t(label)}</span>
             </Link>
           );
         })}
@@ -99,13 +101,7 @@ export default function DesktopSidebar() {
           </div>
         </div>
 
-        <button
-          type="button"
-          className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left hover:bg-[#f7f0e7]"
-        >
-          <Settings size={21} />
-          <span>Settings</span>
-        </button>
+        <LanguageToggle />
       </div>
 
       <div className="h-8 bg-[var(--navy)]" />

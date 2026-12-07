@@ -28,18 +28,107 @@ function read() {
   return state;
 }
 const serverState = { orders: EMPTY, error: "", ready: false };
+const shared = process.env.NEXT_PUBLIC_ORDERS_STORAGE === "supabase";
+let refreshVersion = 0;
+
+async function refreshOrders() {
+  const version = ++refreshVersion;
+  try {
+    const response = await fetch("/api/orders", { cache: "no-store" });
+    if (!response.ok) throw new Error("Unable to load shared orders.");
+    const orders: BakeryOrder[] = await response.json();
+    if (version !== refreshVersion) return;
+    state = { orders, error: "", ready: true };
+  } catch {
+    if (version !== refreshVersion) return;
+    state = { ...state, error: "Unable to load shared orders. Refresh the page to retry.", ready: true };
+  }
+  listeners.forEach(fn => fn());
+}
+
+function subscribeShared(fn: () => void) {
+  listeners.add(fn);
+  if (listeners.size === 1) {
+    void refreshOrders();
+    window.addEventListener("focus", refreshOrders);
+  }
+  return () => {
+    listeners.delete(fn);
+    if (listeners.size === 0) window.removeEventListener("focus", refreshOrders);
+  };
+}
+
+function readShared() { return state; }
+
 function subscribe(fn: () => void) {
   listeners.add(fn);
   window.addEventListener("storage", fn);
   return () => { listeners.delete(fn); window.removeEventListener("storage", fn); };
 }
-export function useOrders() { return useSyncExternalStore(subscribe, read, () => serverState); }
-export function saveOrder(order: BakeryOrder, expectedUpdatedAt?: string) {
+export function useOrders() { return useSyncExternalStore(shared ? subscribeShared : subscribe, shared ? readShared : read, () => serverState); }
+export async function saveOrder(order: BakeryOrder, expectedUpdatedAt?: string) {
+  if (shared) {
+    const response = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ order, expectedUpdatedAt }),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      if (response.status === 409) void refreshOrders();
+      throw new Error(result.error ?? "Unable to save the shared order.");
+    }
+    await refreshOrders();
+    return;
+  }
   const current = read();
   if (current.error) throw new Error(current.error);
   const existing = current.orders.find(o => o.id === order.id);
   if (expectedUpdatedAt !== undefined && existing?.updatedAt !== expectedUpdatedAt) throw new Error("Order changed. Reopen it before saving.");
-  const next = existing ? current.orders.map(o => o.id === order.id ? order : o) : [...current.orders, order];
-  localStorage.setItem(KEY, JSON.stringify(next));
+  const next = existing ? current.orders.map(o => o.id === order.id ? { ...o, ...order } : o) : [...current.orders, order];
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "QuotaExceededError") {
+      throw new Error("Phone or tablet storage is full. Try a smaller photo or use shared storage.");
+    }
+    throw error;
+  }
   listeners.forEach(fn => fn());
+}
+
+export async function deleteOrder(id: string, expectedUpdatedAt: string) {
+  if (shared) {
+    const response = await fetch("/api/orders", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, expectedUpdatedAt }),
+    });
+    if (response.status === 409) {
+      void refreshOrders();
+      throw new Error("Order changed or was deleted. Refresh and try again.");
+    }
+    if (!response.ok) throw new Error("Unable to delete order.");
+    await refreshOrders();
+    return;
+  }
+
+  const current = read();
+  if (current.error) throw new Error(current.error);
+  const existing = current.orders.find(order => order.id === id);
+  if (!existing || existing.updatedAt !== expectedUpdatedAt) {
+    throw new Error("Order changed or was deleted. Refresh and try again.");
+  }
+  localStorage.setItem(KEY, JSON.stringify(current.orders.filter(order => order.id !== id)));
+  listeners.forEach(fn => fn());
+}
+
+
+export async function loadDesignPhoto(order: BakeryOrder, signal: AbortSignal) {
+  if (!shared) return order.designPhoto ?? null;
+  const query = new URLSearchParams({ photo: order.id });
+  const response = await fetch(`/api/orders?${query}`, { cache: "no-store", signal });
+  if (!response.ok) throw new Error("Unable to load the photo.");
+  const { photo } = await response.json();
+  return photo as string | null;
 }

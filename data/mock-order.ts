@@ -15,7 +15,6 @@ export const mockOrders: BakeryOrder[] = [
     totalPrice: 85,
     amountPaid: 45,
     paymentStatus: "partial",
-    allergyNotes: "No nuts.",
     internalNotes: "Customer requested pale pink flowers.",
     createdAt: "2026-07-28T14:00:00.000Z",
     updatedAt: "2026-07-28T14:00:00.000Z",

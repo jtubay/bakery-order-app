@@ -1,3 +1,5 @@
+"use client";
+import { useLanguage } from "@/lib/language";
 import {
   CakeSlice,
   CheckCircle2,
@@ -19,8 +21,9 @@ export default function DailySummary({
   doneOrders,
   outstandingBalance,
 }: DailySummaryProps) {
+  const { t, locale } = useLanguage();
   const formattedOutstandingBalance =
-    new Intl.NumberFormat("en-US", {
+    new Intl.NumberFormat(locale, {
       style: "currency",
       currency: "USD",
       minimumFractionDigits: 2,
@@ -28,38 +31,38 @@ export default function DailySummary({
 
   return (
     <section
-      aria-label="Daily order summary"
+      aria-label={t("Daily order summary")}
       className="grid grid-cols-2 gap-4 xl:grid-cols-4"
     >
       <StatCard
         icon={CakeSlice}
         value={totalOrders}
-        label="Total Orders"
-        helperText="For today"
+        label={t("Total Orders")}
+        helperText={t("For today")}
         accent="gold"
       />
 
       <StatCard
         icon={ClipboardList}
         value={dueOrders}
-        label="Due"
-        helperText="Not completed"
+        label={t("Due")}
+        helperText={t("Not completed")}
         accent="navy"
       />
 
       <StatCard
         icon={CheckCircle2}
         value={doneOrders}
-        label="Done"
-        helperText="Completed"
+        label={t("Done")}
+        helperText={t("Completed")}
         accent="gold"
       />
 
       <StatCard
         icon={DollarSign}
         value={formattedOutstandingBalance}
-        label="Outstanding"
-        helperText="Balance due"
+        label={t("Outstanding")}
+        helperText={t("Balance due")}
         accent="maroon"
       />
     </section>
