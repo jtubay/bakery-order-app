@@ -234,12 +234,13 @@ export async function DELETE(request: Request) {
     const query = new URLSearchParams({
       id: `eq.${input.id}`,
       updated_at: `eq.${input.expectedUpdatedAt}`,
+      completion_status: "eq.due",
       select: "id",
     });
     const response = await database(query, { method: "DELETE" });
     if (!response.ok) return reply({ error: "Unable to delete order." }, 502);
     const [deleted] = await response.json();
-    if (!deleted) return reply({ error: "Order changed or was deleted. Refresh and try again." }, 409);
+    if (!deleted) return reply({ error: "Order is no longer pending or has changed. Refresh and try again." }, 409);
     return new Response(null, { status: 204, headers: noCache });
   } catch {
     return reply({ error: "Unable to delete order." }, 503);
