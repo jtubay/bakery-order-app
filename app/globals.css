@@ -50,3 +50,19 @@ a {
 button {
   cursor: pointer;
 }
+
+@media print {
+  html:has(.bake-list),
+  body:has(.bake-list) {
+    background: white;
+    color: black;
+  }
+
+  body:has(.bake-list) *:not(.bake-list, .bake-list *, :has(.bake-list)) {
+    display: none;
+  }
+
+  body:has(.bake-list) main {
+    padding: 0;
+  }
+}
