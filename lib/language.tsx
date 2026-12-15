@@ -85,6 +85,8 @@ const spanish: Record<string, string> = {
   "Cancel": "Cancelar",
   "Delete this order permanently?": "¿Eliminar este pedido de forma permanente?",
   "Deleting…": "Eliminando…",
+  "Only pending orders can be deleted.": "Solo se pueden eliminar pedidos pendientes.",
+  "Order is no longer pending or has changed. Refresh and try again.": "El pedido ya no está pendiente o ha cambiado. Actualiza la página y vuelve a intentar.",
   "Unable to delete order.": "No se pudo eliminar el pedido.",
   "Order changed or was deleted. Refresh and try again.": "El pedido cambió o fue eliminado. Actualiza la página y vuelve a intentar.",
   "Design photo (optional)": "Foto del diseño (opcional)",
