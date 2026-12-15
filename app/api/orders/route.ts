@@ -7,7 +7,7 @@ const pageSize = 500;
 const orderColumns = [
   "id", "customer_name", "phone", "email", "order_name", "description", "pickup_date",
   "pickup_time", "total_price", "amount_paid", "completion_status", "payment_status",
-  "internal_notes", "created_at", "updated_at",
+  "cake_size", "flavor", "internal_notes", "created_at", "updated_at",
 ].join(",");
 
 function reply(body: unknown, status = 200) {
@@ -75,6 +75,8 @@ function orderFields(input: Record<string, unknown>) {
     email: field("email", 250, false),
     order_name: field("orderName"),
     description: field("description", 4000),
+    cake_size: input.cakeSize === undefined ? undefined : field("cakeSize", 80, false),
+    flavor: input.flavor === undefined ? undefined : field("flavor", 120, false),
     pickup_date: pickupDate,
     pickup_time: pickupTime,
     total_price: total / 100,
@@ -100,6 +102,8 @@ function toOrder(row: OrderRow): BakeryOrder {
     email: row.email ?? undefined,
     orderName: row.order_name ?? "",
     description: row.description ?? "",
+    cakeSize: row.cake_size ?? undefined,
+    flavor: row.flavor ?? undefined,
     pickupDate: row.pickup_date,
     pickupTime: row.pickup_time.slice(0, 5),
     totalPrice: row.total_price,

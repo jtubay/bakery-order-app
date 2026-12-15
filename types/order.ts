@@ -11,6 +11,8 @@ export interface BakeryOrder {
 
   orderName: string;
   description: string;
+  cakeSize?: string;
+  flavor?: string;
 
   pickupDate: string;
   pickupTime: string;
