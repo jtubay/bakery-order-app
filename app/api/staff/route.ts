@@ -59,3 +59,29 @@ export async function POST(request: Request) {
     return reply({ error: "Unable to process time tracking request." }, 400);
   }
 }
+
+
+// Temporary preview-only connectivity probe. Invalid role exits before any
+// account lookup, rate-limit update, audit event or shift operation.
+export async function GET() {
+  if (process.env.VERCEL_ENV !== "preview") return reply({ error: "Not found." }, 404);
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (process.env.STAFF_TIME_TRACKING_ENABLED !== "true" || !url || !key) return reply({ stage: "configuration" }, 503);
+  try {
+    const response = await fetch(new URL("/rest/v1/rpc/staff_command", url), {
+      method: "POST",
+      headers: { apikey: key, "Content-Type": "application/json", ...(key.startsWith("eyJ") ? { Authorization: `Bearer ${key}` } : {}) },
+      body: JSON.stringify({ p_role: "diagnostic", p_code: "", p_credential: "", p_action: "status", p_data: {} }),
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000),
+    });
+    const result = await response.json().catch(() => null);
+    if (response.ok && result?.error === "Invalid credentials.") return reply({ stage: "rpc", reachable: true });
+    const code = typeof result?.code === "string" && /^(?:PGRST\d{3}|[0-9A-Z]{5})$/.test(result.code) ? result.code : "unknown";
+    return reply({ stage: "rpc", reachable: false, status: response.status, code });
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : null;
+    const code = cause && typeof cause === "object" && "code" in cause && typeof cause.code === "string" && /^(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT|CERT_HAS_EXPIRED|ERR_TLS_CERT_ALTNAME_INVALID)$/.test(cause.code) ? cause.code : "unknown";
+    return reply({ stage: "connection", code });
+  }
+}
