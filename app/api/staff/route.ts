@@ -30,11 +30,20 @@ export async function POST(request: Request) {
       return reply({ error: "Choose a Monday." }, 400);
     }
     const response = await fetch(new URL("/rest/v1/rpc/staff_command", url), {
-      method: "POST", headers: { apikey: key, "Content-Type": "application/json" },
+      method: "POST", headers: {
+        apikey: key, "Content-Type": "application/json",
+        // Legacy service-role JWTs also use Bearer auth; new secret keys use apikey only.
+        ...(key.startsWith("eyJ") ? { Authorization: `Bearer ${key}` } : {}),
+      },
       body: JSON.stringify({ p_role: role, p_code: code.toLowerCase(), p_credential: credential, p_action: action === "export" ? "report" : action, p_data: data }),
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000),
     });
-    if (!response.ok) return reply({ error: "Unable to process time tracking request." }, 503);
+    if (!response.ok) {
+      const problem = await response.json().catch(() => null);
+      const upstreamCode = typeof problem?.code === "string" && /^(?:PGRST\d{3}|[0-9A-Z]{5})$/.test(problem.code) ? problem.code : "unknown";
+      console.error("Staff RPC failed", { status: response.status, code: upstreamCode });
+      return reply({ error: "Unable to process time tracking request." }, 503);
+    }
     const result = await response.json();
     if (result.error) return reply({ error: result.error }, result.error === "Invalid credentials." ? 401 : result.error.startsWith("Too many attempts") ? 429 : 409);
     if (action === "export") {
@@ -43,7 +52,10 @@ export async function POST(request: Request) {
       return new Response(payrollCsv(report, data.week), { headers: { ...headers, "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="payroll-${data.week}.csv"` } });
     }
     return reply(result);
-  } catch {
+  } catch (error) {
+    // Do not log request bodies, secrets, upstream messages or exception stacks.
+    const errorType = error instanceof Error && ["TypeError", "SyntaxError", "TimeoutError", "AbortError"].includes(error.name) ? error.name : "unknown";
+    console.error("Staff request failed", { type: errorType });
     return reply({ error: "Unable to process time tracking request." }, 400);
   }
 }
