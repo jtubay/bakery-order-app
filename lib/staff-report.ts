@@ -58,3 +58,57 @@ export function payrollCsv(report: Report, week: string) {
   ];
   return "\uFEFF" + rows.map(r => r.map(csvCell).join(",")).join("\r\n");
 }
+
+/** Move a calendar date without depending on the device's time zone. */
+export function addCalendarDays(date: string, days: number) {
+  const d = new Date(date + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+const charlotteClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", hourCycle: "h23", hour: "2-digit",
+  timeZoneName: "longOffset",
+});
+
+/** Charlotte midnight, including on the day the UTC offset changes. */
+function charlotteMidnight(date: string) {
+  const utc = Date.parse(date + "T00:00:00Z");
+  // Probe 05:00 UTC, which is local midnight or 01:00 in modern Charlotte.
+  // The hour, rather than the offset at noon, handles DST transition dates.
+  const hour = Number(charlotteClock.formatToParts(new Date(utc + 5 * msHour)).find(p => p.type === "hour")?.value);
+  return new Date(utc + (5 - hour) * msHour).toISOString();
+}
+
+export function dailyEmployeeHours(report: Report, employeeId: string, week: string) {
+  const shifts = report.shifts.filter(s => s.employee_id === employeeId);
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addCalendarDays(week, i);
+    const start = charlotteMidnight(date);
+    const end = charlotteMidnight(addCalendarDays(date, 1));
+    return {
+      date,
+      hours: shifts.reduce((sum, s) => sum + shiftHours(s, { start, end, asOf: report.asOf }), 0),
+    };
+  });
+}
+
+/** A report is a snapshot, not a live attendance feed. */
+export function employeeShiftStatus(report: Report, employeeId: string, week: string) {
+  const shifts = report.shifts.filter(s => s.employee_id === employeeId);
+  const open = shifts.find(s => !s.ended_at);
+  if (week !== mondayInCharlotte(new Date(report.asOf))) {
+    return open ? "Open shift" : shifts.length ? "Closed shifts" : "No shifts";
+  }
+  if (!open) return "Clocked out";
+  return open.breaks.at(-1)?.end === null ? "On break" : "Clocked in";
+}
+
+export function teamTotals(report: Report) {
+  return summarize(report).reduce((total, row) => ({
+    hours: total.hours + row.hours,
+    overtime: total.overtime + row.overtime,
+    worked: total.worked + Number(row.hours > 0),
+    open: total.open + Number(row.open),
+  }), { hours: 0, overtime: 0, worked: 0, open: 0 });
+}

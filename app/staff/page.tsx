@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "@/lib/language";
-import { mondayInCharlotte, summarize, shiftHours, type Audit, type Break, type Employee, type Report, type Shift } from "@/lib/staff-report";
+import ManagerOverview from "@/components/staff/ManagerOverview";
+import { addCalendarDays, mondayInCharlotte, shiftHours, type Audit, type Break, type Employee, type Report, type Shift } from "@/lib/staff-report";
 
 const panel = "rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4";
 const input = "w-full rounded-xl border border-[var(--border)] bg-white px-3 py-3";
@@ -63,6 +64,7 @@ export default function StaffPage() {
   const [week, setWeek] = useState(mondayInCharlotte);
   const [reportWeek, setReportWeek] = useState("");
   const [report, setReport] = useState<Report | null>(null);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
   const [employee, setEmployee] = useState<DraftEmployee>(emptyEmployee);
   const [correction, setCorrection] = useState<Correction | null>(null);
   const [notice, setNotice] = useState("");
@@ -74,13 +76,13 @@ export default function StaffPage() {
 
   function clear() {
     generation.current++;
-    setManager(null); setReport(null); setReportWeek(""); setCode(""); setSecret("");
+    setManager(null); setReport(null); setReportWeek(""); setSelectedEmployeeId(null); setCode(""); setSecret("");
     setCorrection(null); setEmployee(emptyEmployee()); setPunch(null); setNotice(""); setError("");
   }
 
   useEffect(() => {
     if (!manager) return;
-    const logout = () => { generation.current++; setManager(null); setReport(null); setReportWeek(""); setCorrection(null); setEmployee(emptyEmployee()); setSecret(""); setCode(""); setNotice(""); setError(""); };
+    const logout = () => { generation.current++; setManager(null); setReport(null); setReportWeek(""); setSelectedEmployeeId(null); setCorrection(null); setEmployee(emptyEmployee()); setSecret(""); setCode(""); setNotice(""); setError(""); };
     const timer = window.setTimeout(logout, 5 * 60 * 1000);
     const hide = () => { if (document.visibilityState === "hidden") logout(); };
     document.addEventListener("visibilitychange", hide);
@@ -112,7 +114,7 @@ export default function StaffPage() {
   }
   async function load(credentials: Credentials, selected: string, current: () => boolean) {
     const value: Report = await (await command(credentials, "report", { week: selected })).json();
-    if (current()) { setReport(value); setReportWeek(selected); setManager(credentials); setCorrection(null); }
+    if (current()) { setReport(value); setReportWeek(selected); setWeek(selected); setManager(credentials); setCorrection(null); setSelectedEmployeeId(id => value.employees.some(e => e.id === id) ? id : null); }
   }
   function login(e: FormEvent) {
     e.preventDefault();
@@ -132,6 +134,7 @@ export default function StaffPage() {
     });
   }
   function beginCorrection(e: Employee, s?: Shift) {
+    setSelectedEmployeeId(e.id);
     setCorrection({ code: e.code, shift: s, started_at: s ? localIso(s.started_at) : "", ended_at: s?.ended_at ? localIso(s.ended_at) : "",
       breaks: s?.breaks.map(b => ({ ...b, start: localIso(b.start), end: b.end ? localIso(b.end) : "" })) ?? [], reason: "" });
   }
@@ -160,6 +163,9 @@ export default function StaffPage() {
   const dateTime = (v: string) => new Date(v).toLocaleString(locale, { timeZone: "America/New_York" });
   const dollars = (cents: number) => new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(cents / 100);
 
+  const selectedEmployee = report?.employees.find(e => e.id === selectedEmployeeId);
+  const visibleShifts = report?.shifts.filter(s => !selectedEmployeeId || s.employee_id === selectedEmployeeId) ?? [];
+
   return <div className="space-y-5">
     <header><h1 className="font-serif text-3xl font-semibold">{t("Employee clock")}</h1><p className="text-[var(--muted)]">{t("Time tracking")} · Charlotte</p></header>
     <div className="flex gap-2">
@@ -186,19 +192,19 @@ export default function StaffPage() {
       <button className={primary} disabled={busy}>{t("Sign in")}</button>
     </form> : <>
       <section className={panel}>
-        <div className="flex flex-wrap justify-between gap-3"><h2 className="text-xl font-semibold">{t("Weekly hours")}</h2><button className={secondary} onClick={clear}>{t("Sign out")}</button></div>
+        <div className="flex flex-wrap justify-between gap-3"><h2 className="text-xl font-semibold">{t("Manager overview")}</h2><button className={secondary} onClick={clear}>{t("Sign out")}</button></div>
         <div className="flex flex-wrap items-end gap-3">
           <label>{t("Week starting Monday")}<input className={input} type="date" value={week} onChange={e => setWeek(e.target.value)} /></label>
           <button className={primary} disabled={busy} onClick={() => void run(current => load(manager, week, current))}>{t("Load week")}</button>
+          <button className={secondary} disabled={busy} onClick={() => void run(current => load(manager, addCalendarDays(reportWeek, -7), current))}>{t("Previous week")}</button>
+          <button className={secondary} disabled={busy} onClick={() => void run(current => load(manager, addCalendarDays(reportWeek, 7), current))}>{t("Next week")}</button>
+          <button className={secondary} disabled={busy} onClick={() => void run(current => load(manager, mondayInCharlotte(), current))}>{t("This week")}</button>
+          <button className={secondary} disabled={busy} onClick={() => void run(current => load(manager, reportWeek, current))}>{t("Refresh")}</button>
           <button className={secondary} disabled={busy || report.shifts.some(s => !s.ended_at)} onClick={exportReport}>{t("Export payroll CSV")}</button>
         </div>
         <p className="text-sm text-[var(--muted)]">{reportWeek} · {t("Monday–Sunday, Charlotte time. Estimated gross pay excludes taxes and tips.")}</p>
         {report.shifts.some(s => !s.ended_at) && <p className="text-sm text-red-700">{t("Close open shifts before exporting.")}</p>}
-        <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-[var(--border)]">
-          {["Employee", "Regular hours", "Overtime hours", "Total hours", "Estimated gross"].map(h => <th key={h} className="p-2">{t(h)}</th>)}
-        </tr></thead><tbody>{summarize(report).map(r => <tr key={r.employee.id} className="border-b border-[var(--border)]">
-          <td className="p-2 font-medium">{r.employee.name}{r.open && <span className="block text-sm text-red-700">{t("Open shift")}</span>}</td><td className="p-2">{r.regular.toFixed(2)}</td><td className="p-2">{r.overtime.toFixed(2)}</td><td className="p-2">{r.hours.toFixed(2)}</td><td className="p-2">{dollars(r.grossCents)}</td>
-        </tr>)}</tbody></table></div>
+        <ManagerOverview report={report} week={reportWeek} selectedEmployeeId={selectedEmployeeId} onSelectEmployee={id => { setSelectedEmployeeId(id); setCorrection(null); }} />
       </section>
       <section className={panel}>
         <h2 className="text-xl font-semibold">{t("Employees")}</h2>
@@ -215,10 +221,11 @@ export default function StaffPage() {
           <div className="flex gap-2"><button className={primary} disabled={busy}>{t("Save employee")}</button><button className={secondary} type="button" onClick={() => setEmployee(emptyEmployee())}>{t("Clear")}</button></div>
         </form>
       </section>
-      <section className={panel}>
-        <h2 className="text-xl font-semibold">{t("Timecards")}</h2>
-        {report.shifts.length === 0 && <p>{t("No shifts this week.")}</p>}
-        {report.shifts.map(s => {
+      <section id="staff-timecards" className={panel + " scroll-mt-4"}>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">{t("Timecards")}{selectedEmployee ? " · " + selectedEmployee.name : ""}</h2>
+          {selectedEmployee && <button className={secondary} onClick={() => { setSelectedEmployeeId(null); setCorrection(null); }}>{t("Show all employees")}</button>}</div>
+        {visibleShifts.length === 0 && <p>{t("No shifts this week.")}</p>}
+        {visibleShifts.map(s => {
           const e = report.employees.find(e => e.id === s.employee_id);
           return <article key={s.id} className="rounded-xl border border-[var(--border)] p-3 space-y-2">
             <p className="font-semibold">{e?.name} · {shiftHours(s, report).toFixed(2)} h</p>

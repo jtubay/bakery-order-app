@@ -111,3 +111,15 @@ still need the preview acceptance test above.
 For repeatable database verification, run [staff-database-smoke.sql](../tests/staff-database-smoke.sql)
 on a disposable preview database after migration. It exercises the RPC as
 service_role and anon and rolls back its dummy records.
+
+## Manager overview
+
+After signing in, the manager sees team totals, regular/overtime hours,
+estimated gross pay, and a searchable employee roster with active/inactive
+and open-shift filters. Use Previous week, Next week, This week, or the
+date picker to inspect a workweek. Select a name to see daily hours and
+filter the timecards to that employee. Refresh pulls a fresh report;
+current-week statuses and provisional open-shift hours are snapshots as of
+the displayed update time, not a background live feed. Historical weeks show
+open/closed shift records instead of current attendance. No additional
+database migration is needed for the overview.
