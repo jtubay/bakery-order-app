@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarDays,
+  Clock,
   ClipboardList,
   Home,
   PlusCircle,
@@ -31,6 +32,7 @@ const navigation = [
     href: "/orders/new",
     icon: PlusCircle,
   },
+  { label: "Staff", href: "/staff", icon: Clock },
 ];
 
 export default function MobileNavigation() {
@@ -46,7 +48,7 @@ export default function MobileNavigation() {
   }
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-4 bg-[var(--navy)] px-2 pb-[env(safe-area-inset-bottom)] text-white lg:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 bg-[var(--navy)] px-2 pb-[env(safe-area-inset-bottom)] text-white lg:hidden">
       {navigation.map(({ label, href, icon: Icon }) => {
         const active = isActive(href);
 

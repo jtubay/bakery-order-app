@@ -46,3 +46,9 @@ Apply [the design photo migration](supabase/migrations/20261207000000_add_order_
 in the pilot project's Supabase SQL editor before testing shared photo uploads.
 The app compresses one optional JPEG reference per order and stores it with
 the order, so replacing or deleting the order also removes the previous photo.
+
+## Employee time tracking
+
+See [employee time tracking setup and payroll assumptions](docs/employee-time-tracking.md)
+for the separate Supabase migration, manager account provisioning, Vercel
+feature flag, preview acceptance tests and payroll export limitations.
