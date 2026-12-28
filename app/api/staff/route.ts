@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return reply({ error: "Invalid request." }, 403);
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY;
+  const key = process.env.STAFF_SUPABASE_SECRET_KEY;
   if (process.env.STAFF_TIME_TRACKING_ENABLED !== "true" || !url || !key) return reply({ error: "Time tracking is not configured." }, 503);
   try {
     const raw = await request.text();
