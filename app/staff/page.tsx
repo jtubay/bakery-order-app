@@ -6,7 +6,7 @@ import ManagerOverview from "@/components/staff/ManagerOverview";
 import { addCalendarDays, mondayInCharlotte, shiftHours, type Audit, type Break, type Employee, type Report, type Shift } from "@/lib/staff-report";
 
 const panel = "rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4";
-const input = "w-full rounded-xl border border-[var(--border)] bg-white px-3 py-3";
+const input = "block box-border w-full min-w-0 max-w-full rounded-xl border border-[var(--border)] bg-white px-3 py-3";
 const primary = "rounded-xl bg-[var(--navy)] px-4 py-3 font-semibold text-white disabled:opacity-50";
 const secondary = "rounded-xl border border-[var(--border)] bg-white px-4 py-3 font-medium disabled:opacity-50";
 const employeeActions = [
@@ -83,10 +83,36 @@ export default function StaffPage() {
   useEffect(() => {
     if (!manager) return;
     const logout = () => { generation.current++; setManager(null); setReport(null); setReportWeek(""); setSelectedEmployeeId(null); setCorrection(null); setEmployee(emptyEmployee()); setSecret(""); setCode(""); setNotice(""); setError(""); };
-    const timer = window.setTimeout(logout, 5 * 60 * 1000);
-    const hide = () => { if (document.visibilityState === "hidden") logout(); };
-    document.addEventListener("visibilitychange", hide);
-    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", hide); };
+    // A brief browser tab switch is not a sign-out. Time away still counts
+    // toward the five-minute idle limit, including when Safari suspends timers.
+    const idleLimit = 5 * 60 * 1000;
+    let lastActivity = Date.now();
+    let timer: number | undefined;
+    const check = () => {
+      window.clearTimeout(timer);
+      const remaining = idleLimit - (Date.now() - lastActivity);
+      if (remaining <= 0) logout();
+      else timer = window.setTimeout(check, remaining);
+    };
+    const activity = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastActivity >= idleLimit) { check(); return; }
+      lastActivity = Date.now();
+      check();
+    };
+    const visibility = () => { if (document.visibilityState === "visible") check(); };
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) logout(); };
+    const events = ["pointerdown", "keydown", "wheel", "input"] as const;
+    for (const event of events) window.addEventListener(event, activity, { passive: true });
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pageshow", restored);
+    check();
+    return () => {
+      window.clearTimeout(timer);
+      for (const event of events) window.removeEventListener(event, activity);
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pageshow", restored);
+    };
   }, [manager]);
   useEffect(() => {
     if (!punch) return;
@@ -193,9 +219,11 @@ export default function StaffPage() {
     </form> : <>
       <section className={panel}>
         <div className="flex flex-wrap justify-between gap-3"><h2 className="text-xl font-semibold">{t("Manager overview")}</h2><button className={secondary} onClick={clear}>{t("Sign out")}</button></div>
-        <div className="flex flex-wrap items-end gap-3">
-          <label>{t("Week starting Monday")}<input className={input} type="date" value={week} onChange={e => setWeek(e.target.value)} /></label>
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <label className="block min-w-0">{t("Week starting Monday")}<input className={input} type="date" value={week} onChange={e => setWeek(e.target.value)} /></label>
           <button className={primary} disabled={busy} onClick={() => void run(current => load(manager, week, current))}>{t("Load week")}</button>
+        </div>
+        <div className="flex flex-wrap gap-3">
           <button className={secondary} disabled={busy} onClick={() => void run(current => load(manager, addCalendarDays(reportWeek, -7), current))}>{t("Previous week")}</button>
           <button className={secondary} disabled={busy} onClick={() => void run(current => load(manager, addCalendarDays(reportWeek, 7), current))}>{t("Next week")}</button>
           <button className={secondary} disabled={busy} onClick={() => void run(current => load(manager, mondayInCharlotte(), current))}>{t("This week")}</button>
