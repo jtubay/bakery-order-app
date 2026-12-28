@@ -29,10 +29,7 @@ export function summarize(report: Report) {
     const shifts = report.shifts.filter(s => s.employee_id === employee.id);
     const hours = shifts.reduce((sum, s) => sum + shiftHours(s, report), 0);
     const baseCents = shifts.reduce((sum, s) => sum + shiftHours(s, report) * s.hourly_cents, 0);
-    const overtime = Math.max(0, hours - 40);
-    // Straight-time earnings plus half the weighted average rate for overtime.
-    const grossCents = Math.round(baseCents + (hours ? baseCents / hours * overtime / 2 : 0));
-    return { employee, hours, regular: Math.min(hours, 40), overtime, grossCents, open: shifts.some(s => !s.ended_at) };
+    return { employee, hours, basePayCents: Math.round(baseCents), open: shifts.some(s => !s.ended_at) };
   });
 }
 
@@ -53,8 +50,8 @@ function csvCell(value: string | number) {
 export function payrollCsv(report: Report, week: string) {
   if (report.shifts.some(s => !s.ended_at)) throw new Error("Close open shifts before exporting.");
   const rows = [
-    ["Week starting (Charlotte)", "Employee code", "Employee name", "Regular hours", "Overtime hours", "Total hours", "Estimated gross USD"],
-    ...summarize(report).map(r => [week, r.employee.code, r.employee.name, r.regular.toFixed(4), r.overtime.toFixed(4), r.hours.toFixed(4), (r.grossCents / 100).toFixed(2)]),
+    ["Week starting (Charlotte)", "Employee code", "Employee name", "Total hours", "Base pay estimate USD (not final payroll)"],
+    ...summarize(report).map(r => [week, r.employee.code, r.employee.name, r.hours.toFixed(4), (r.basePayCents / 100).toFixed(2)]),
   ];
   return "\uFEFF" + rows.map(r => r.map(csvCell).join(",")).join("\r\n");
 }
@@ -107,10 +104,9 @@ export function employeeShiftStatus(report: Report, employeeId: string, week: st
 export function teamTotals(report: Report) {
   return summarize(report).reduce((total, row) => ({
     hours: total.hours + row.hours,
-    overtime: total.overtime + row.overtime,
     worked: total.worked + Number(row.hours > 0),
     open: total.open + Number(row.open),
-  }), { hours: 0, overtime: 0, worked: 0, open: 0 });
+  }), { hours: 0, worked: 0, open: 0 });
 }
 
 export type EmailReceipt = {
@@ -150,9 +146,8 @@ export function payrollSummary(report: Report) {
   if (report.shifts.some(s => !s.ended_at)) throw new Error("Close open shifts before exporting.");
   const rows = summarize(report);
   const totals = rows.reduce((total, row) => ({
-    regular: total.regular + row.regular, overtime: total.overtime + row.overtime,
-    hours: total.hours + row.hours, grossCents: total.grossCents + row.grossCents,
-  }), { regular: 0, overtime: 0, hours: 0, grossCents: 0 });
+    hours: total.hours + row.hours, basePayCents: total.basePayCents + row.basePayCents,
+  }), { hours: 0, basePayCents: 0 });
   return { rows, totals };
 }
 
@@ -171,12 +166,10 @@ export function payrollEmail(report: Report, week: string, language: "en" | "es"
   const text = [
     es ? "Informe confidencial de nómina. Solo para destinatarios autorizados." : "Confidential payroll report. Authorized recipients only.",
     (es ? "Semana: " : "Week: ") + period + " (Charlotte)",
-    (es ? "Horas regulares: " : "Regular hours: ") + totals.regular.toFixed(4),
-    (es ? "Horas extra: " : "Overtime hours: ") + totals.overtime.toFixed(4),
     (es ? "Horas totales: " : "Total hours: ") + totals.hours.toFixed(4),
-    (es ? "Bruto estimado: " : "Estimated gross: ") + money.format(totals.grossCents / 100),
+    (es ? "Pago base estimado: " : "Base pay estimate: ") + money.format(totals.basePayCents / 100),
     (es ? "Datos al: " : "Snapshot as of: ") + new Date(report.asOf).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York" }) + " (Charlotte)",
-    es ? "El CSV adjunto incluye el desglose por empleado. No incluye impuestos, propinas ni otros ajustes de nómina." : "The attached CSV contains the employee breakdown. Excludes taxes, tips and other payroll adjustments.",
+    es ? "El CSV adjunto incluye el desglose por empleado. Solo horas y pago base estimado; calcula la nómina final y todos los ajustes obligatorios por separado." : "The attached CSV contains the employee breakdown. Hours and base pay estimate only; calculate final payroll and all required adjustments separately.",
   ].join("\n");
   return { subject, text, csv: payrollCsv(report, week), filename: `payroll-${week}.csv` };
 }

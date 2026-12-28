@@ -6,9 +6,9 @@ const start = "2026-12-21T05:00:00Z";
 const end = "2026-12-28T05:00:00Z";
 const report = { employees: [employee], shifts: [], audit: [], start, end, asOf: end };
 const shift = (started_at, ended_at, breaks = [], hourly_cents = 2000) => ({ id: "s", employee_id: "e", started_at, ended_at, hourly_cents, breaks });
-test("weekly overtime and gross for 45 hours", () => {
+test("all 45 hours retained with a base pay estimate", () => {
   const r = summarize({ ...report, shifts: [shift(start, "2026-12-23T02:00:00Z")] })[0];
-  assert.equal(r.hours,45); assert.equal(r.regular,40); assert.equal(r.overtime,5); assert.equal(r.grossCents,95000);
+  assert.equal(r.hours,45); assert.equal(r.basePayCents,90000); assert.equal("overtime" in r,false);
 });
 test("paid and short meal breaks count, completed meal deducted", () => {
   const s=shift(start,"2026-12-21T13:00:00Z",[
@@ -27,14 +27,14 @@ test("open shifts provisional and export blocked", () => {
   assert.equal(summarize(r)[0].hours,2);
   assert.throws(()=>payrollCsv(r,"2026-12-21"),/Close open shifts/);
 });
-test("weighted regular rate when wage changes", () => {
+test("base pay respects shift rate changes", () => {
   const shifts=[shift(start,"2026-12-22T01:00:00Z",[],1000),shift("2026-12-22T05:00:00Z","2026-12-23T07:00:00Z",[],2000)];
   const r=summarize({...report,shifts})[0];
-  assert.equal(r.hours,46); assert.equal(r.grossCents,76696);
+  assert.equal(r.hours,46); assert.equal(r.basePayCents,72000);
 });
 test("CSV escapes formulas and quotes", () => {
   const csv=payrollCsv(report,"2026-12-21");
-  assert.ok(csv.includes("\"'=SUM(1,2)\"")); assert.ok(csv.includes("Estimated gross USD"));
+  assert.ok(csv.includes("\"'=SUM(1,2)\"")); assert.ok(csv.includes("Base pay estimate USD (not final payroll)"));
 });
 test("Charlotte Monday is not UTC Monday until local midnight", () => {
   assert.equal(mondayInCharlotte(new Date("2026-12-21T03:00:00Z")),"2026-12-14");
@@ -72,10 +72,10 @@ test("current-week status shows current punch state, historical week does not", 
   assert.equal(employeeShiftStatus({...r,asOf:end},"e","2026-12-21"),"Open shift");
   assert.equal(employeeShiftStatus({...r,asOf:end,shifts:[shift(start,"2026-12-21T09:00:00Z")]},"e","2026-12-21"),"Closed shifts");
 });
-test("team overtime sums per employee rather than applying a team-wide 40-hour limit", () => {
+test("team totals preserve every worked hour", () => {
   const r={...report,employees:[employee,{...employee,id:"other"},{...employee,id:"zero"}],
     shifts:[shift(start,"2026-12-22T11:00:00Z"),{...shift(start,"2026-12-23T02:00:00Z"),employee_id:"other"}]};
-  assert.deepEqual(teamTotals(r),{hours:75,overtime:5,worked:2,open:0});
+  assert.deepEqual(teamTotals(r),{hours:75,worked:2,open:0});
 });
 test("week navigation crosses month and year boundaries", () => {
   assert.equal(addCalendarDays("2026-12-28",7),"2027-01-04");

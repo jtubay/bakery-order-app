@@ -13,12 +13,13 @@ const report = {
 test("print and email payroll use identical full-roster totals and CSV", () => {
   const { rows, totals } = payrollSummary(report);
   assert.equal(rows.length, 2);
-  assert.deepEqual(totals, { regular: 40, overtime: 5, hours: 45, grossCents: 95000 });
+  assert.deepEqual(totals, { hours: 45, basePayCents: 90000 });
   const email = payrollEmail(report, week, "en");
   assert.equal(email.csv, payrollCsv(report, week));
+  assert.doesNotMatch(email.text + email.csv, /Overtime hours|Regular hours|Horas extra|Horas regulares|Estimated gross/);
   assert.equal(email.filename, "payroll-2026-12-28.csv");
   assert.match(email.subject, /2026-12-28 – 2027-01-03/);
-  assert.match(email.text, /Estimated gross: \$950\.00/);
+  assert.match(email.text, /Base pay estimate: \$900\.00/);
   assert.doesNotMatch(email.text + email.csv, /private@example.com|private audit/);
 });
 test("open shifts block print and email", () => {
@@ -29,7 +30,7 @@ test("open shifts block print and email", () => {
 test("Spanish payroll body preserves the same attachment", () => {
   const email = payrollEmail(report, week, "es");
   assert.match(email.subject, /nómina semanal/);
-  assert.match(email.text, /Horas extra: 5\.0000/);
+  assert.match(email.text, /Horas totales: 45\.0000/);
   assert.equal(email.csv, payrollCsv(report, week));
 });
 test("configured recipient must be a single address, not an address list or header", () => {

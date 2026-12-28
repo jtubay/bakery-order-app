@@ -59,12 +59,11 @@ Keep Square for payments/tips and use the exported hours with your payroll provi
 
 - Workweek is Monday 00:00 through next Monday 00:00 in America/New_York.
   Shift durations use elapsed time (including across midnight and DST).
-- Overtime estimate is 1.5× after 40 worked hours per individual workweek;
-  with multiple snapshotted shift rates, the estimate uses a weighted average
-  regular rate. This assumes hourly, nonexempt employees and ordinary hourly
-  wages only. It excludes tips, bonuses, deductions, taxes and any other
-  payroll-specific adjustments. Confirm workweek, overtime and break rules
-  with your payroll provider before using exports to pay employees.
+- Reports show all worked hours without splitting or capping them. Base pay
+  estimates multiply worked hours by each shift's snapshotted hourly rate.
+  They are not final gross wages and do not calculate overtime premiums, taxes,
+  tips or other payroll adjustments. Calculate all required wages and adjustments
+  separately using your payroll provider before paying employees.
 - Breaks are paid by default. A separately selected unpaid meal is deducted
   only if completed and at least 30 minutes long. Managers should verify the
   employee was fully relieved of duty and correct the break if necessary.
@@ -82,7 +81,7 @@ Keep Square for payments/tips and use the exported hours with your payroll provi
   Records cannot be changed by the UI. The SQL editor/service administrator
   remains privileged; use normal database backup and retention controls.
 - CSV is spreadsheet-compatible, contains hours to four decimals and
-  estimated gross pay, and escapes formula-like employee names. Exported
+  base pay estimates, and escapes formula-like employee names. Exported
   payroll files are sensitive: store them securely.
 - Failed authentication is limited persistently to 12 employee or 5 manager
   failures per 10-minute global window. This intentionally prevents distributed
@@ -103,7 +102,7 @@ tables with real employee records merely to roll back the UI.
 ## Verification
 
 Run npm run lint, npm run typecheck, npm test and npm run build.
-The report tests cover overtime, rate changes, break treatment, open shifts,
+The report tests cover full worked hours, rate changes, break treatment, open shifts,
 week boundaries, daylight-saving transitions, and CSV injection protection.
 A PostgreSQL-compatible local smoke test was run separately using PGlite
 with pgcrypto, including anon role checks. Live Supabase and an actual iPad
@@ -115,8 +114,8 @@ service_role and anon and rolls back its dummy records.
 
 ## Manager overview
 
-After signing in, the manager sees team totals, regular/overtime hours,
-estimated gross pay, and a searchable employee roster with active/inactive
+After signing in, the manager sees team totals, worked hours,
+base pay estimates, and a searchable employee roster with active/inactive
 and open-shift filters. Use Previous week, Next week, This week, or the
 date picker to inspect a workweek. Select a name to see daily hours and
 filter the timecards to that employee. Refresh pulls a fresh report;
@@ -164,7 +163,7 @@ confirmed address, name and their own punch information, not PINs or payroll pay
 ## Manager weekly print and email
 
 Use **Print payroll** to refresh the selected week and print its complete roster
-and estimated gross totals, or save as PDF using the device's print dialog.
+and base pay estimates, or save as PDF using the device's print dialog.
 The print layout excludes navigation, PINs, contacts, forms and audit history.
 **Email payroll** sends a confidential weekly summary and attached CSV after
 explicit manager confirmation. It reauthenticates and retrieves the report

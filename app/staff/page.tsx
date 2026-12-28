@@ -256,7 +256,7 @@ export default function StaffPage() {
           <button className={secondary} disabled={busy || !report.payroll_email_to || report.shifts.some(s => !s.ended_at)} onClick={emailReport}>{t("Email payroll")}</button>
         </div>
         <p className="text-sm text-[var(--muted)]">{report.payroll_email_to ? <>{t("Payroll email recipient")}: {report.payroll_email_to}</> : t("Payroll email requires an authorized recipient and email service setup.")}</p>
-        <p className="text-sm text-[var(--muted)]">{reportWeek} · {t("Monday–Sunday, Charlotte time. Estimated gross pay excludes taxes and tips.")}</p>
+        <p className="text-sm text-[var(--muted)]">{reportWeek} · {t("Monday–Sunday, Charlotte time. Hours and base pay estimate only; not final payroll.")}</p>
         {report.shifts.some(s => !s.ended_at) && <p className="text-sm text-red-700">{t("Close open shifts before exporting.")}</p>}
         <ManagerOverview report={report} week={reportWeek} selectedEmployeeId={selectedEmployeeId} onSelectEmployee={id => { setSelectedEmployeeId(id); setCorrection(null); }} />
       </section>
@@ -315,11 +315,11 @@ export default function StaffPage() {
         <p>{reportWeek} – {addCalendarDays(reportWeek, 6)} · Charlotte</p>
         <p>{t("Updated")}: {dateTime(report.asOf)} · {t("Confidential payroll report")}</p>
         <table>
-          <thead><tr>{["Employee code", "Employee", "Regular hours", "Overtime hours", "Total hours", "Estimated gross"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
-          <tbody>{printable.rows.map(row => <tr key={row.employee.id}><td>{row.employee.code}</td><td>{row.employee.name}</td><td>{row.regular.toFixed(4)}</td><td>{row.overtime.toFixed(4)}</td><td>{row.hours.toFixed(4)}</td><td>{dollars(row.grossCents)}</td></tr>)}</tbody>
-          <tfoot><tr><th colSpan={2}>{t("Total")}</th><td>{printable.totals.regular.toFixed(4)}</td><td>{printable.totals.overtime.toFixed(4)}</td><td>{printable.totals.hours.toFixed(4)}</td><td>{dollars(printable.totals.grossCents)}</td></tr></tfoot>
+          <thead><tr>{["Employee code", "Employee", "Total hours", "Base pay estimate"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
+          <tbody>{printable.rows.map(row => <tr key={row.employee.id}><td>{row.employee.code}</td><td>{row.employee.name}</td><td>{row.hours.toFixed(4)}</td><td>{dollars(row.basePayCents)}</td></tr>)}</tbody>
+          <tfoot><tr><th colSpan={2}>{t("Total")}</th><td>{printable.totals.hours.toFixed(4)}</td><td>{dollars(printable.totals.basePayCents)}</td></tr></tfoot>
         </table>
-        <p>{t("Estimated gross excludes taxes, tips and other payroll adjustments.")}</p>
+        <p>{t("Hours and base pay estimate only; calculate final payroll and all required adjustments separately.")}</p>
       </section>}
       <section className={panel}><h2 className="text-xl font-semibold">{t("Audit history")}</h2>{report.audit.length ? report.audit.map(event => <AuditItem key={event.id} event={event} />) : <p>{t("No activity this week.")}</p>}</section>
     </>}

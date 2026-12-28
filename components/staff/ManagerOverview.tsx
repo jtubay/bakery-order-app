@@ -30,11 +30,10 @@ export default function ManagerOverview({ report, week, selectedEmployeeId, onSe
   const stats = [
     { label: "Employees with hours", value: String(totals.worked), color: "text-[var(--navy)]" },
     { label: "Total hours", value: hours(totals.hours), color: "text-[var(--navy)]" },
-    { label: "Overtime hours", value: hours(totals.overtime), color: "text-[var(--maroon)]" },
     { label: "Open shifts", value: String(totals.open), color: "text-amber-800" },
   ];
   return <div className="space-y-5">
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {stats.map(stat => <div key={stat.label} className="min-w-0 rounded-xl border border-[var(--border)] bg-[#fcf8f1] p-4">
         <p className="text-sm text-[var(--muted)]">{t(stat.label)}</p>
         <p className={"mt-1 font-serif text-2xl font-semibold tabular-nums sm:text-3xl " + stat.color}>{stat.value}</p>
@@ -53,9 +52,9 @@ export default function ManagerOverview({ report, week, selectedEmployeeId, onSe
       </select>
     </div>
     <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
-      <table className="w-full min-w-[690px] text-sm text-left">
+      <table className="w-full min-w-[460px] text-sm text-left">
         <thead className="bg-[#fcf8f1] text-[var(--muted)]"><tr>
-          {["Employee", isCurrent ? "Shift status" : "Week status", "Regular hours", "Overtime hours", "Total hours", "Estimated gross"].map((h,i) => <th key={h} scope="col" className={"p-3 " + (i >= 2 ? "text-right" : "")}>{t(h)}</th>)}
+          {["Employee", isCurrent ? "Shift status" : "Week status", "Total hours", "Base pay estimate"].map((h,i) => <th key={h} scope="col" className={"p-3 " + (i >= 2 ? "text-right" : "")}>{t(h)}</th>)}
         </tr></thead>
         <tbody>{filtered.map(r => {
           const status = employeeShiftStatus(report, r.employee.id, week);
@@ -64,7 +63,7 @@ export default function ManagerOverview({ report, week, selectedEmployeeId, onSe
           return <tr key={r.employee.id} className={"border-t border-[var(--border)] " + (active ? "bg-[#f1f6fb]" : "")}>
             <th scope="row" className="p-3 font-normal"><button type="button" aria-pressed={active} className="text-left font-semibold text-[var(--navy)] underline decoration-transparent hover:decoration-current focus-visible:decoration-current" onClick={() => onSelectEmployee(active ? null : r.employee.id)}>{r.employee.name}</button><p className="text-xs text-[var(--muted)]">{r.employee.code} · {t(r.employee.active ? "Active" : "Inactive")}</p></th>
             <td className="p-3"><span className={"whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium " + tone}>{t(status)}</span></td>
-            <td className="p-3 text-right tabular-nums">{hours(r.regular)}</td><td className="p-3 text-right tabular-nums">{hours(r.overtime)}</td><td className="p-3 text-right font-semibold tabular-nums">{hours(r.hours)}</td><td className="p-3 text-right tabular-nums">{money(r.grossCents)}</td>
+            <td className="p-3 text-right font-semibold tabular-nums">{hours(r.hours)}</td><td className="p-3 text-right tabular-nums">{money(r.basePayCents)}</td>
           </tr>;
         })}</tbody>
       </table>
@@ -75,8 +74,8 @@ export default function ManagerOverview({ report, week, selectedEmployeeId, onSe
         <div><h3 className="text-lg font-semibold">{selected.employee.name}</h3><p className="text-sm text-[var(--muted)]">{t("Hourly rate ($)")}: {money(selected.employee.hourly_cents)}</p></div>
         <button type="button" className={button} onClick={() => onSelectEmployee(null)}>{t("Show all employees")}</button>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {([["Regular hours", hours(selected.regular)], ["Overtime hours", hours(selected.overtime)], ["Total hours", hours(selected.hours)], ["Estimated gross", money(selected.grossCents)]]).map(([label,value]) => <div key={label}><p className="text-xs text-[var(--muted)]">{t(label)}</p><p className="text-lg font-semibold tabular-nums">{value}</p></div>)}
+      <div className="grid grid-cols-2 gap-2">
+        {([["Total hours", hours(selected.hours)], ["Base pay estimate", money(selected.basePayCents)]]).map(([label,value]) => <div key={label}><p className="text-xs text-[var(--muted)]">{t(label)}</p><p className="text-lg font-semibold tabular-nums">{value}</p></div>)}
       </div>
       <h4 className="font-semibold">{t("Daily hours")}</h4>
       <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
