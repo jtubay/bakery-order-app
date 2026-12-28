@@ -8,7 +8,7 @@ export type Audit = {
   id: number; actor_code: string; employee_code: string; action: string; occurred_at: string;
   reason: string | null; before_data: unknown; after_data: unknown;
 };
-export type Report = { employees: Employee[]; shifts: Shift[]; audit: Audit[]; start: string; end: string; asOf: string; email_contacts_supported?: boolean; email_delivery_enabled?: boolean };
+export type Report = { employees: Employee[]; shifts: Shift[]; audit: Audit[]; start: string; end: string; asOf: string; email_contacts_supported?: boolean; email_delivery_enabled?: boolean; payroll_email_to?: string | null };
 
 const msHour = 3600000;
 const time = (s: string) => new Date(s).getTime();
@@ -143,4 +143,40 @@ export function staffReceiptEmail(receipt: EmailReceipt) {
   }
   lines.push("", spanish ? "Horario de Charlotte. Si hay un error, avisa a tu gerente." : "Charlotte time. If anything is incorrect, contact your manager.");
   return { subject, text: lines.join("\n") };
+}
+
+/** Full weekly payroll snapshot, using the same calculations as the CSV. */
+export function payrollSummary(report: Report) {
+  if (report.shifts.some(s => !s.ended_at)) throw new Error("Close open shifts before exporting.");
+  const rows = summarize(report);
+  const totals = rows.reduce((total, row) => ({
+    regular: total.regular + row.regular, overtime: total.overtime + row.overtime,
+    hours: total.hours + row.hours, grossCents: total.grossCents + row.grossCents,
+  }), { regular: 0, overtime: 0, hours: 0, grossCents: 0 });
+  return { rows, totals };
+}
+
+/** Only one administrator-configured address; no arbitrary payroll recipients. */
+export function payrollRecipient(value: string | undefined) {
+  const address = value?.trim() ?? "";
+  return address.length <= 254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(address) ? address : null;
+}
+
+export function payrollEmail(report: Report, week: string, language: "en" | "es") {
+  const { totals } = payrollSummary(report);
+  const es = language === "es";
+  const money = new Intl.NumberFormat(es ? "es-US" : "en-US", { style: "currency", currency: "USD" });
+  const period = week + " – " + addCalendarDays(week, 6);
+  const subject = (es ? "Jonny’s Bakery: nómina semanal " : "Jonny’s Bakery: weekly payroll ") + period;
+  const text = [
+    es ? "Informe confidencial de nómina. Solo para destinatarios autorizados." : "Confidential payroll report. Authorized recipients only.",
+    (es ? "Semana: " : "Week: ") + period + " (Charlotte)",
+    (es ? "Horas regulares: " : "Regular hours: ") + totals.regular.toFixed(4),
+    (es ? "Horas extra: " : "Overtime hours: ") + totals.overtime.toFixed(4),
+    (es ? "Horas totales: " : "Total hours: ") + totals.hours.toFixed(4),
+    (es ? "Bruto estimado: " : "Estimated gross: ") + money.format(totals.grossCents / 100),
+    (es ? "Datos al: " : "Snapshot as of: ") + new Date(report.asOf).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York" }) + " (Charlotte)",
+    es ? "El CSV adjunto incluye el desglose por empleado. No incluye impuestos, propinas ni otros ajustes de nómina." : "The attached CSV contains the employee breakdown. Excludes taxes, tips and other payroll adjustments.",
+  ].join("\n");
+  return { subject, text, csv: payrollCsv(report, week), filename: `payroll-${week}.csv` };
 }

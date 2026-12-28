@@ -1,10 +1,14 @@
-import { payrollCsv, staffReceiptEmail, type EmailReceipt, type Report } from "@/lib/staff-report";
+import { payrollCsv, payrollEmail, payrollRecipient, staffReceiptEmail, type EmailReceipt, type Report } from "@/lib/staff-report";
 
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers });
 const employeeActions = new Set(["status", "clock_in", "clock_out", "paid_break", "meal_break", "end_break"]);
-const managerActions = new Set(["report", "save_employee", "correct_shift", "export"]);
+const managerActions = new Set(["report", "save_employee", "correct_shift", "export", "email_payroll"]);
 
+
+function payrollEmailTo() {
+  return emailEnabled() ? payrollRecipient(process.env.STAFF_PAYROLL_EMAIL_TO) : null;
+}
 
 function emailEnabled() {
   return process.env.STAFF_EMAIL_ENABLED === "true" && !!process.env.STAFF_EMAIL_API_KEY && !!process.env.STAFF_EMAIL_FROM;
@@ -62,7 +66,7 @@ export async function POST(request: Request) {
       !data || typeof data !== "object" || Array.isArray(data)) {
       return reply({ error: "Invalid credentials or request." }, 400);
     }
-    if ((action === "report" || action === "export") && !/^\d{4}-\d{2}-\d{2}$/.test(data.week ?? "")) {
+    if ((action === "report" || action === "export" || action === "email_payroll") && !/^\d{4}-\d{2}-\d{2}$/.test(data.week ?? "")) {
       return reply({ error: "Choose a Monday." }, 400);
     }
     const response = await fetch(new URL("/rest/v1/rpc/staff_command", url), {
@@ -71,7 +75,7 @@ export async function POST(request: Request) {
         // Legacy service-role JWTs also use Bearer auth; new secret keys use apikey only.
         ...(key.startsWith("eyJ") ? { Authorization: `Bearer ${key}` } : {}),
       },
-      body: JSON.stringify({ p_role: role, p_code: code.toLowerCase(), p_credential: credential, p_action: action === "export" ? "report" : action, p_data: data }),
+      body: JSON.stringify({ p_role: role, p_code: code.toLowerCase(), p_credential: credential, p_action: action === "export" || action === "email_payroll" ? "report" : action, p_data: data }),
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) {
@@ -82,6 +86,33 @@ export async function POST(request: Request) {
     }
     const result = await response.json();
     if (result.error) return reply({ error: result.error }, result.error === "Invalid credentials." ? 401 : result.error.startsWith("Too many attempts") ? 429 : 409);
+    if (action === "email_payroll") {
+      // The manager was authenticated by the report RPC. Never accept client-supplied payroll data.
+      const report = result as Report;
+      if (report.shifts.some(s => !s.ended_at)) return reply({ error: "Close open shifts before exporting." }, 409);
+      const recipient = payrollEmailTo();
+      if (!recipient || recipient !== data.recipient) return reply({ error: "Payroll email recipient is not configured or has changed. Refresh the report." }, 409);
+      const message = payrollEmail(report, data.week, data.language === "es" ? "es" : "en");
+      try {
+        const sent = await fetch("https://api.resend.com/emails", {
+          method: "POST", headers: {
+            Authorization: `Bearer ${process.env.STAFF_EMAIL_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ from: process.env.STAFF_EMAIL_FROM, to: [recipient], subject: message.subject,
+            text: message.text, attachments: [{ filename: message.filename, content: Buffer.from(message.csv, "utf8").toString("base64") }] }),
+          cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000),
+        });
+        if (!sent.ok) {
+          console.error("Payroll email provider rejected request", { status: sent.status });
+          return reply({ error: "Payroll email could not be confirmed. Check the email service before retrying." }, 502);
+        }
+        return reply({ accepted: true });
+      } catch {
+        console.error("Payroll email delivery could not be confirmed");
+        return reply({ error: "Payroll email could not be confirmed. Check the email service before retrying." }, 502);
+      }
+    }
     if (action === "export") {
       const report = result as Report;
       if (report.shifts.some(s => !s.ended_at)) return reply({ error: "Close open shifts before exporting." }, 409);
@@ -95,6 +126,7 @@ export async function POST(request: Request) {
       }
     } else if (action === "report") {
       result.email_delivery_enabled = emailEnabled();
+      result.payroll_email_to = payrollEmailTo();
     }
     return reply(result);
   } catch (error) {

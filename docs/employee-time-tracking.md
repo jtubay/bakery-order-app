@@ -160,3 +160,34 @@ from employee punch responses. New employee change audit entries record that an
 address changed without retaining its old/new value; payroll CSV excludes email.
 No employee email or PIN is sent to logs. The provider receives the employee's
 confirmed address, name and their own punch information, not PINs or payroll pay.
+
+## Manager weekly print and email
+
+Use **Print payroll** to refresh the selected week and print its complete roster
+and estimated gross totals, or save as PDF using the device's print dialog.
+The print layout excludes navigation, PINs, contacts, forms and audit history.
+**Email payroll** sends a confidential weekly summary and attached CSV after
+explicit manager confirmation. It reauthenticates and retrieves the report
+server-side; open shifts block print, CSV, and email. An unfinished workweek
+without open shifts can still be exported as an as-of snapshot, not final payroll.
+
+To enable email, use the same server-only Resend configuration above and set
+`STAFF_PAYROLL_EMAIL_TO` to one confirmed, authorized payroll inbox in Vercel.
+Only the configured destination is permitted; no employee addresses are used.
+Use a dummy dataset and provider-permitted recipient during testing. The
+manager sees the destination and must confirm sending. The report uses
+the chosen UI language for the summary; CSV headers remain in English.
+Email is not encrypted end-to-end; keep the inbox and downloaded files secure.
+Provider acceptance does not guarantee inbox delivery. Check Resend before
+retrying a failed/uncertain send to avoid duplicates. No additional SQL
+migration is needed for payroll print/email. The employee-contact migration
+is still required for employee receipts.
+
+## Future app-wide authentication
+
+Before opening the deployment to staff/public access, implement server-enforced
+sessions and role checks for all order reads, creation, edits, deletions and
+photo access; protect the pages as well as their API routes. Keep the
+employee clock and manager reports separated by role. Until then restrict
+deployment access to authorized testers; the order API is not protected by
+staff login. Do not treat the UI alone as an access boundary.

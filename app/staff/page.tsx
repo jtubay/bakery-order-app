@@ -1,9 +1,10 @@
 "use client";
 
+import { flushSync } from "react-dom";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "@/lib/language";
 import ManagerOverview from "@/components/staff/ManagerOverview";
-import { addCalendarDays, mondayInCharlotte, shiftHours, type Audit, type Break, type Employee, type Report, type Shift } from "@/lib/staff-report";
+import { addCalendarDays, mondayInCharlotte, payrollSummary, shiftHours, type Audit, type Break, type Employee, type Report, type Shift } from "@/lib/staff-report";
 
 const panel = "rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4";
 const input = "block box-border w-full min-w-0 max-w-full rounded-xl border border-[var(--border)] bg-white px-3 py-3";
@@ -56,7 +57,7 @@ function AuditItem({ event }: { event: Audit }) {
 }
 
 export default function StaffPage() {
-  const { t, locale } = useLanguage();
+  const { t, locale, language } = useLanguage();
   const [mode, setMode] = useState<"employee" | "manager">("employee");
   const [code, setCode] = useState("");
   const [secret, setSecret] = useState("");
@@ -186,11 +187,33 @@ export default function StaffPage() {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
   }
+  function printReport() {
+    if (!manager || !report || report.shifts.some(s => !s.ended_at)) return;
+    void run(async current => {
+      const fresh: Report = await (await command(manager, "report", { week: reportWeek })).json();
+      if (!current()) return;
+      // Commit the refreshed snapshot before the browser captures the print layout.
+      flushSync(() => setReport(fresh));
+      if (fresh.shifts.some(s => !s.ended_at)) throw new Error("Close open shifts before exporting.");
+      window.print();
+    });
+  }
+  function emailReport() {
+    if (!manager || !report?.payroll_email_to || report.shifts.some(s => !s.ended_at)) return;
+    const recipient = report.payroll_email_to;
+    if (!window.confirm(`${t("Send confidential payroll report to")}: ${recipient}\n${reportWeek} – ${addCalendarDays(reportWeek, 6)}`)) return;
+    void run(async current => {
+      await command(manager, "email_payroll", { week: reportWeek, recipient, language });
+      if (current()) setNotice("Payroll email submitted. Check the recipient's inbox.");
+    });
+  }
   const dateTime = (v: string) => new Date(v).toLocaleString(locale, { timeZone: "America/New_York" });
   const dollars = (cents: number) => new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(cents / 100);
 
   const selectedEmployee = report?.employees.find(e => e.id === selectedEmployeeId);
   const visibleShifts = report?.shifts.filter(s => !selectedEmployeeId || s.employee_id === selectedEmployeeId) ?? [];
+
+  const printable = manager && report && !report.shifts.some(s => !s.ended_at) ? payrollSummary(report) : null;
 
   return <div className="space-y-5">
     <header><h1 className="font-serif text-3xl font-semibold">{t("Employee clock")}</h1><p className="text-[var(--muted)]">{t("Time tracking")} · Charlotte</p></header>
@@ -229,7 +252,10 @@ export default function StaffPage() {
           <button className={secondary} disabled={busy} onClick={() => void run(current => load(manager, mondayInCharlotte(), current))}>{t("This week")}</button>
           <button className={secondary} disabled={busy} onClick={() => void run(current => load(manager, reportWeek, current))}>{t("Refresh")}</button>
           <button className={secondary} disabled={busy || report.shifts.some(s => !s.ended_at)} onClick={exportReport}>{t("Export payroll CSV")}</button>
+          <button className={secondary} disabled={busy || report.shifts.some(s => !s.ended_at)} onClick={printReport}>{t("Print payroll")}</button>
+          <button className={secondary} disabled={busy || !report.payroll_email_to || report.shifts.some(s => !s.ended_at)} onClick={emailReport}>{t("Email payroll")}</button>
         </div>
+        <p className="text-sm text-[var(--muted)]">{report.payroll_email_to ? <>{t("Payroll email recipient")}: {report.payroll_email_to}</> : t("Payroll email requires an authorized recipient and email service setup.")}</p>
         <p className="text-sm text-[var(--muted)]">{reportWeek} · {t("Monday–Sunday, Charlotte time. Estimated gross pay excludes taxes and tips.")}</p>
         {report.shifts.some(s => !s.ended_at) && <p className="text-sm text-red-700">{t("Close open shifts before exporting.")}</p>}
         <ManagerOverview report={report} week={reportWeek} selectedEmployeeId={selectedEmployeeId} onSelectEmployee={id => { setSelectedEmployeeId(id); setCorrection(null); }} />
@@ -284,6 +310,17 @@ export default function StaffPage() {
           <div className="flex gap-2"><button className={primary} disabled={busy}>{t("Save correction")}</button><button type="button" className={secondary} onClick={() => setCorrection(null)}>{t("Cancel")}</button></div>
         </form>}
       </section>
+      {printable && <section className="staff-payroll-print">
+        <h1>Jonny&apos;s Bakery · {t("Weekly payroll")}</h1>
+        <p>{reportWeek} – {addCalendarDays(reportWeek, 6)} · Charlotte</p>
+        <p>{t("Updated")}: {dateTime(report.asOf)} · {t("Confidential payroll report")}</p>
+        <table>
+          <thead><tr>{["Employee code", "Employee", "Regular hours", "Overtime hours", "Total hours", "Estimated gross"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
+          <tbody>{printable.rows.map(row => <tr key={row.employee.id}><td>{row.employee.code}</td><td>{row.employee.name}</td><td>{row.regular.toFixed(4)}</td><td>{row.overtime.toFixed(4)}</td><td>{row.hours.toFixed(4)}</td><td>{dollars(row.grossCents)}</td></tr>)}</tbody>
+          <tfoot><tr><th colSpan={2}>{t("Total")}</th><td>{printable.totals.regular.toFixed(4)}</td><td>{printable.totals.overtime.toFixed(4)}</td><td>{printable.totals.hours.toFixed(4)}</td><td>{dollars(printable.totals.grossCents)}</td></tr></tfoot>
+        </table>
+        <p>{t("Estimated gross excludes taxes, tips and other payroll adjustments.")}</p>
+      </section>}
       <section className={panel}><h2 className="text-xl font-semibold">{t("Audit history")}</h2>{report.audit.length ? report.audit.map(event => <AuditItem key={event.id} event={event} />) : <p>{t("No activity this week.")}</p>}</section>
     </>}
   </div>;

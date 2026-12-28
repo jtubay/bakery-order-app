@@ -66,3 +66,39 @@ button {
     padding: 0;
   }
 }
+
+.staff-payroll-print { display: none; }
+
+@media print {
+  html:has(.staff-payroll-print), body:has(.staff-payroll-print) {
+    background: white !important;
+    color: black !important;
+  }
+  body:has(.staff-payroll-print) *:not(.staff-payroll-print, .staff-payroll-print *, :has(.staff-payroll-print)) {
+    display: none !important;
+  }
+  body:has(.staff-payroll-print) :has(.staff-payroll-print) {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .staff-payroll-print {
+    display: block !important;
+    font: 11pt Arial, sans-serif;
+    color: black;
+    background: white;
+    overflow-wrap: anywhere;
+  }
+  .staff-payroll-print h1 { font-size: 18pt; font-weight: bold; margin-bottom: 0.5em; }
+  .staff-payroll-print p { margin: 0.5em 0; }
+  .staff-payroll-print table { width: 100%; border-collapse: collapse; margin: 1em 0; }
+  .staff-payroll-print thead { display: table-header-group; }
+  .staff-payroll-print tr { break-inside: avoid; }
+  .staff-payroll-print th, .staff-payroll-print td { border: 1px solid #777; padding: 5px; text-align: left; }
+  .staff-payroll-print tfoot { font-weight: bold; }
+}
