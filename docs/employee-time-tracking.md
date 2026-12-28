@@ -36,7 +36,8 @@ Keep Square for payments/tips and use the exported hours with your payroll provi
    SQL editor. Never expose that SQL or password in the browser or repo.
 3. In Vercel Preview environment variables, set
    `STAFF_TIME_TRACKING_ENABLED=true`, `SUPABASE_URL`, and
-   `SUPABASE_SECRET_KEY` (server-only, same pattern as orders).
+   `STAFF_SUPABASE_SECRET_KEY` (server-only, a dedicated key for staff;
+   leave the existing orders secret unchanged).
    Leave the feature flag unset until the database and credentials are ready.
    Redeploy the feature branch. Restrict preview access to authorized users.
 4. Open /staff on the iPad. Select Manager reports and sign in. Add employees
