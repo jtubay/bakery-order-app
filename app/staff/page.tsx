@@ -17,8 +17,8 @@ const actionLabels: Record<string, string> = {
   ...Object.fromEntries(employeeActions), save_employee: "Save employee", correct_shift: "Correct shift",
 };
 type Credentials = { role: "manager" | "employee"; code: string; credential: string };
-type DraftEmployee = { code: string; name: string; pin: string; rate: string; active: boolean };
-const emptyEmployee = (): DraftEmployee => ({ code: "", name: "", pin: "", rate: "", active: true });
+type DraftEmployee = { code: string; name: string; pin: string; rate: string; active: boolean; email: string; receipts: boolean; receiptLanguage: "en" | "es" };
+const emptyEmployee = (): DraftEmployee => ({ code: "", name: "", pin: "", rate: "", active: true, email: "", receipts: false, receiptLanguage: "en" });
 type Correction = { code: string; shift?: Shift; started_at: string; ended_at: string; breaks: Break[]; reason: string };
 
 async function command(credentials: Credentials, action: string, data: object = {}) {
@@ -68,7 +68,7 @@ export default function StaffPage() {
   const [employee, setEmployee] = useState<DraftEmployee>(emptyEmployee);
   const [correction, setCorrection] = useState<Correction | null>(null);
   const [notice, setNotice] = useState("");
-  const [punch, setPunch] = useState<{ name: string; status: string; at: string } | null>(null);
+  const [punch, setPunch] = useState<{ name: string; status: string; at: string; emailReceipt?: "accepted" | "failed" | "disabled" } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -151,7 +151,7 @@ export default function StaffPage() {
   function saveEmployee(e: FormEvent) {
     e.preventDefault();
     if (!manager) return;
-    const payload = { code: employee.code.trim().toLowerCase(), name: employee.name.trim(), pin: employee.pin, hourly_cents: Math.round(Number(employee.rate) * 100), active: employee.active };
+    const payload = { code: employee.code.trim().toLowerCase(), name: employee.name.trim(), pin: employee.pin, hourly_cents: Math.round(Number(employee.rate) * 100), active: employee.active, ...(report?.email_contacts_supported ? { contact_email: employee.email.trim(), email_receipts: employee.receipts, receipt_language: employee.receiptLanguage } : {}) };
     void run(async current => {
       await command(manager, "save_employee", payload);
       if (!current()) return;
@@ -209,7 +209,7 @@ export default function StaffPage() {
           disabled={busy || !/^[a-z0-9_-]{2,32}$/i.test(code.trim()) || !/^\d{6,8}$/.test(secret)} onClick={() => punchAction(action)}>{t(name)}</button>)}
       </div>
       <p className="text-sm text-[var(--muted)]">{t("End your break before clocking out. Breaks shorter than 30 minutes are counted as paid.")}</p>
-      {punch && <div role="status" className="rounded-xl bg-green-100 p-4 text-green-900"><strong>{punch.name} · {t(punch.status)}</strong><p>{dateTime(punch.at)}</p></div>}
+      {punch && <div role="status" className="rounded-xl bg-green-100 p-4 text-green-900"><strong>{punch.name} · {t(punch.status)}</strong><p>{dateTime(punch.at)}</p>{punch.emailReceipt && <p className="text-sm mt-1">{t(punch.emailReceipt === "accepted" ? "Email receipt submitted." : punch.emailReceipt === "failed" ? "Punch saved. Email receipt could not be confirmed." : "Punch saved. Email receipts are not enabled.")}</p>}</div>}
     </section> : !manager || !report ? <form onSubmit={login} className={panel + " max-w-lg"}>
       <h2 className="text-xl font-semibold">{t("Manager sign in")}</h2>
       <label className="block">{t("Manager code")}<input className={input} required autoComplete="username" value={code} onChange={e => setCode(e.target.value)} /></label>
@@ -236,16 +236,22 @@ export default function StaffPage() {
       </section>
       <section className={panel}>
         <h2 className="text-xl font-semibold">{t("Employees")}</h2>
+        {report.email_contacts_supported && !report.email_delivery_enabled && <p className="text-sm text-[var(--muted)]">{t("Email receipts require email service setup. Clock punches still work.")}</p>}
         <div className="grid gap-2 sm:grid-cols-2">{report.employees.map(e => <div key={e.id} className="rounded-xl border border-[var(--border)] p-3">
           <p className="font-semibold">{e.name} · {e.code}</p><p className="text-sm">{dollars(e.hourly_cents)}/h · {t(e.active ? "Active" : "Inactive")}</p>
-          <div className="mt-2 flex flex-wrap gap-2"><button className={secondary} onClick={() => setEmployee({ code: e.code, name: e.name, rate: (e.hourly_cents / 100).toFixed(2), active: e.active, pin: "" })}>{t("Edit employee")}</button><button className={secondary} onClick={() => beginCorrection(e)}>{t("Add missing shift")}</button></div>
+          <div className="mt-2 flex flex-wrap gap-2"><button className={secondary} onClick={() => setEmployee({ code: e.code, name: e.name, rate: (e.hourly_cents / 100).toFixed(2), active: e.active, pin: "", email: e.contact_email ?? "", receipts: e.email_receipts ?? false, receiptLanguage: e.receipt_language ?? "en" })}>{t("Edit employee")}</button><button className={secondary} onClick={() => beginCorrection(e)}>{t("Add missing shift")}</button></div>
         </div>)}</div>
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={saveEmployee}>
           <label>{t("Employee code")}<input className={input} required pattern="[a-z0-9_-]{2,32}" value={employee.code} onChange={e => setEmployee({ ...employee, code: e.target.value })} /></label>
           <label>{t("Employee name")}<input className={input} required maxLength={100} value={employee.name} onChange={e => setEmployee({ ...employee, name: e.target.value })} /></label>
           <label>{t("New PIN (blank keeps existing)")}<input className={input} type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6,8}" value={employee.pin} onChange={e => setEmployee({ ...employee, pin: e.target.value })} /></label>
           <label>{t("Hourly rate ($)")}<input className={input} type="number" min="0" max="10000" step="0.01" required value={employee.rate} onChange={e => setEmployee({ ...employee, rate: e.target.value })} /></label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={employee.active} onChange={e => setEmployee({ ...employee, active: e.target.checked })} />{t("Active")}</label>
+            {report.email_contacts_supported && <>
+            <label className="min-w-0">{t("Email (optional)")}<input className={input} type="email" autoComplete="off" maxLength={254} required={employee.receipts} value={employee.email} onChange={e => setEmployee({ ...employee, email: e.target.value, receipts: false })} /></label>
+            <label className="min-w-0">{t("Receipt language")}<select className={input} value={employee.receiptLanguage} onChange={e => setEmployee({ ...employee, receiptLanguage: e.target.value === "es" ? "es" : "en" })}><option value="en">English</option><option value="es">Español</option></select></label>
+            <label className="flex items-start gap-2 sm:col-span-2"><input className="mt-1" type="checkbox" checked={employee.receipts} onChange={e => setEmployee({ ...employee, receipts: e.target.checked })} />{t("Employee agreed to email receipts and confirmed this address.")}</label>
+          </>}
+        <label className="flex items-center gap-2"><input type="checkbox" checked={employee.active} onChange={e => setEmployee({ ...employee, active: e.target.checked })} />{t("Active")}</label>
           <div className="flex gap-2"><button className={primary} disabled={busy}>{t("Save employee")}</button><button className={secondary} type="button" onClick={() => setEmployee(emptyEmployee())}>{t("Clear")}</button></div>
         </form>
       </section>
