@@ -3,12 +3,12 @@ export type Shift = {
   id: string; employee_id: string; started_at: string; ended_at: string | null;
   hourly_cents: number; breaks: Break[];
 };
-export type Employee = { id: string; code: string; name: string; hourly_cents: number; active: boolean };
+export type Employee = { id: string; code: string; name: string; hourly_cents: number; active: boolean; contact_email?: string | null; email_receipts?: boolean; receipt_language?: "en" | "es" };
 export type Audit = {
   id: number; actor_code: string; employee_code: string; action: string; occurred_at: string;
   reason: string | null; before_data: unknown; after_data: unknown;
 };
-export type Report = { employees: Employee[]; shifts: Shift[]; audit: Audit[]; start: string; end: string; asOf: string };
+export type Report = { employees: Employee[]; shifts: Shift[]; audit: Audit[]; start: string; end: string; asOf: string; email_contacts_supported?: boolean; email_delivery_enabled?: boolean };
 
 const msHour = 3600000;
 const time = (s: string) => new Date(s).getTime();
@@ -111,4 +111,36 @@ export function teamTotals(report: Report) {
     worked: total.worked + Number(row.hours > 0),
     open: total.open + Number(row.open),
   }), { hours: 0, overtime: 0, worked: 0, open: 0 });
+}
+
+export type EmailReceipt = {
+  email: string; name: string; language: "en" | "es"; action: "clock_in" | "clock_out";
+  at: string; start: string; end: string; shifts: Shift[]; shift: Shift;
+};
+
+/** Only called by the server with an authenticated employee's own receipt data. */
+export function staffReceiptEmail(receipt: EmailReceipt) {
+  const spanish = receipt.language === "es";
+  const locale = spanish ? "es-US" : "en-US";
+  const fmt = new Intl.DateTimeFormat(locale, { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" });
+  const number = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const at = fmt.format(new Date(receipt.at));
+  const clockIn = receipt.action === "clock_in";
+  const subject = clockIn ? (spanish ? "Jonny’s Bakery: entrada registrada" : "Jonny’s Bakery: clock-in confirmed")
+    : (spanish ? "Jonny’s Bakery: salida y horas del día" : "Jonny’s Bakery: clock-out and daily hours");
+  const lines = [
+    spanish ? `Hola ${receipt.name},` : `Hi ${receipt.name},`,
+    "",
+    clockIn ? (spanish ? `Entrada registrada: ${at}` : `Clocked in: ${at}`)
+      : (spanish ? `Salida registrada: ${at}` : `Clocked out: ${at}`),
+  ];
+  if (!clockIn) {
+    const daily = receipt.shifts.reduce((sum, shift) => sum + shiftHours(shift, { start: receipt.start, end: receipt.end, asOf: receipt.at }), 0);
+    const shift = shiftHours(receipt.shift, { start: receipt.shift.started_at, end: receipt.at, asOf: receipt.at });
+    lines.push(spanish ? `Horas trabajadas en este turno: ${number.format(shift)} h` : `This shift: ${number.format(shift)} h`,
+      spanish ? `Total de horas de hoy: ${number.format(daily)} h` : `Total worked today: ${number.format(daily)} h`,
+      spanish ? "Total hasta esta salida, descontando comidas no pagadas elegibles." : "Total as of this clock-out, excluding eligible unpaid meals.");
+  }
+  lines.push("", spanish ? "Horario de Charlotte. Si hay un error, avisa a tu gerente." : "Charlotte time. If anything is incorrect, contact your manager.");
+  return { subject, text: lines.join("\n") };
 }
