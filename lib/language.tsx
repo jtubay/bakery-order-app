@@ -199,6 +199,13 @@ const spanish: Record<string, string> = {
   "Unable to prepare this photo.": "No se pudo preparar esta foto.",
   "Photo storage is unavailable.": "El almacenamiento de fotos no está disponible.",
   "Phone or tablet storage is full. Try a smaller photo or use shared storage.": "El almacenamiento del dispositivo está lleno. Prueba con una foto más pequeña o usa el almacenamiento compartido.",
+  "Receipt language": "Idioma del recibo",
+  "Employee agreed to email receipts and confirmed this address.": "El empleado aceptó recibir correos y confirmó esta dirección.",
+  "Email receipts require email service setup. Clock punches still work.": "Los recibos por correo requieren configurar el servicio. El registro de horas sigue funcionando.",
+  "Email receipt submitted.": "Recibo enviado al servicio de correo.",
+  "Punch saved. Email receipt could not be confirmed.": "Registro guardado. No se pudo confirmar el envío del recibo.",
+  "Punch saved. Email receipts are not enabled.": "Registro guardado. Los recibos por correo no están habilitados.",
+  "Invalid employee email or notification preference.": "Correo electrónico o preferencia de notificación no válida.",
 };
 
 const key = "bakery-language";
