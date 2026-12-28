@@ -1,9 +1,45 @@
-import { payrollCsv, type Report } from "@/lib/staff-report";
+import { payrollCsv, staffReceiptEmail, type EmailReceipt, type Report } from "@/lib/staff-report";
 
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers });
 const employeeActions = new Set(["status", "clock_in", "clock_out", "paid_break", "meal_break", "end_break"]);
 const managerActions = new Set(["report", "save_employee", "correct_shift", "export"]);
+
+
+function emailEnabled() {
+  return process.env.STAFF_EMAIL_ENABLED === "true" && !!process.env.STAFF_EMAIL_API_KEY && !!process.env.STAFF_EMAIL_FROM;
+}
+
+async function sendReceipt(url: string, key: string, eventId: string): Promise<"accepted" | "failed" | "disabled"> {
+  if (!emailEnabled()) return "disabled";
+  try {
+    const response = await fetch(new URL("/rest/v1/rpc/staff_email_receipt", url), {
+      method: "POST",
+      headers: { apikey: key, "Content-Type": "application/json", ...(key.startsWith("eyJ") ? { Authorization: `Bearer ${key}` } : {}) },
+      body: JSON.stringify({ p_event_id: eventId }),
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) { console.error("Staff receipt lookup failed", { status: response.status }); return "failed"; }
+    const receipt: EmailReceipt | null = await response.json();
+    if (!receipt) return "disabled";
+    const message = staffReceiptEmail(receipt);
+    const sent = await fetch("https://api.resend.com/emails", {
+      method: "POST", headers: {
+        Authorization: `Bearer ${process.env.STAFF_EMAIL_API_KEY}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": `staff/${new URL(url).hostname}/${eventId}`,
+      },
+      body: JSON.stringify({ from: process.env.STAFF_EMAIL_FROM, to: [receipt.email], ...message }),
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000),
+    });
+    if (!sent.ok) { console.error("Staff receipt provider rejected request", { status: sent.status }); return "failed"; }
+    return "accepted";
+  } catch {
+    // The punch was already committed. Never expose or log recipient data, API keys, or provider bodies.
+    console.error("Staff receipt delivery could not be confirmed");
+    return "failed";
+  }
+}
 
 export async function POST(request: Request) {
   // Credentials are sent on each operation, never in URLs or cookies.
@@ -50,6 +86,15 @@ export async function POST(request: Request) {
       const report = result as Report;
       if (report.shifts.some(s => !s.ended_at)) return reply({ error: "Close open shifts before exporting." }, 409);
       return new Response(payrollCsv(report, data.week), { headers: { ...headers, "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="payroll-${data.week}.csv"` } });
+    }
+    if (role === "employee") {
+      const eventId = result.receipt_event_id;
+      delete result.receipt_event_id;
+      if ((action === "clock_in" || action === "clock_out") && typeof eventId === "string" && /^\d{1,19}$/.test(eventId)) {
+        result.emailReceipt = await sendReceipt(url, key, eventId);
+      }
+    } else if (action === "report") {
+      result.email_delivery_enabled = emailEnabled();
     }
     return reply(result);
   } catch (error) {
