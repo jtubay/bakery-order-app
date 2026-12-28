@@ -1,6 +1,6 @@
 # Employee time tracking
 
-This feature adds `/staff` and `POST /api/staff`. It does not change the cake
+This feature adds `/staff` (employee clock), `/managers` (manager-only sign-in and reports), and `POST /api/staff`. It does not change the cake
 orders API, data model, storage settings, or existing database tables.
 Keep Square for payments/tips and use the exported hours with your payroll provider.
 
@@ -40,12 +40,12 @@ Keep Square for payments/tips and use the exported hours with your payroll provi
    leave the existing orders secret unchanged).
    Leave the feature flag unset until the database and credentials are ready.
    Redeploy the feature branch. Restrict preview access to authorized users.
-4. Open /staff on the iPad. Select Manager reports and sign in. Add employees
+4. Open `/managers` directly on an authorized manager device and sign in. The employee clock at `/staff` has no manager link. Add employees
    with a code, name, unique personal 6–8 digit PIN, and hourly rate. Test with
    dummy people first. Employees enter the code and PIN at every punch; both
    fields clear immediately, and the confirmation disappears after 12 seconds.
    Managers sign in with a strong separate password; reports and credentials
-   stay in memory and clear on sign-out, switching to Employee clock, navigating away,
+   stay in memory and clear on sign-out, navigating away from `/managers`,
    or five minutes of inactivity (including time in a hidden browser tab). No credential is placed in local storage or the URL.
 5. Test on two devices: clock in, attempt a duplicate clock-in, start/end a
    paid break, start/end a meal, clock out, load the week, correct a timecard
@@ -139,7 +139,7 @@ and audits stay intact. The UI hides these fields until the migration is install
    <timeclock@your-verified-domain.example>). Scope both to the feature preview.
    Add `STAFF_EMAIL_ENABLED=true` only when ready to send, and redeploy.
    Verify provider quotas/pricing before enabling real employees.
-3. In Manager reports, edit an employee, enter their confirmed email,
+3. At `/managers`, edit an employee, enter their confirmed email,
    choose English or Spanish, and check the consent box only if they agreed.
    Start with your own test address. A blank email or unchecked box means no sends.
 4. Clock in and out. The clock-out message includes the current shift and all
