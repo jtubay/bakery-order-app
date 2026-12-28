@@ -45,8 +45,8 @@ Keep Square for payments/tips and use the exported hours with your payroll provi
    dummy people first. Employees enter the code and PIN at every punch; both
    fields clear immediately, and the confirmation disappears after 12 seconds.
    Managers sign in with a strong separate password; reports and credentials
-   stay in memory and clear on sign-out, tab hiding, navigating away or after
-   five minutes. No credential is placed in local storage or the URL.
+   stay in memory and clear on sign-out, switching to Employee clock, navigating away,
+   or five minutes of inactivity (including time in a hidden browser tab). No credential is placed in local storage or the URL.
 5. Test on two devices: clock in, attempt a duplicate clock-in, start/end a
    paid break, start/end a meal, clock out, load the week, correct a timecard
    with a reason, inspect audit history and download CSV. Check with an employee
@@ -124,3 +124,39 @@ current-week statuses and provisional open-shift hours are snapshots as of
 the displayed update time, not a background live feed. Historical weeks show
 open/closed shift records instead of current attendance. No additional
 database migration is needed for the overview.
+
+## Optional employee email receipts
+
+Apply [20261228000000_staff_email_receipts.sql](../supabase/migrations/20261228000000_staff_email_receipts.sql)
+**after** the original time-tracking migration, once per database. It adds optional
+email, opt-in and language preferences; existing employees, credentials, shifts
+and audits stay intact. The UI hides these fields until the migration is installed.
+
+1. Create a Resend account and verify an owned sending domain. During initial
+   provider testing, use only the provider-permitted test recipient. Create a
+   sending-only API key (restrict it to the sending domain where possible).
+2. In Vercel, set `STAFF_EMAIL_API_KEY` as a server-only Secret and
+   `STAFF_EMAIL_FROM` to the verified sender (e.g. Jonny's Bakery
+   <timeclock@your-verified-domain.example>). Scope both to the feature preview.
+   Add `STAFF_EMAIL_ENABLED=true` only when ready to send, and redeploy.
+   Verify provider quotas/pricing before enabling real employees.
+3. In Manager reports, edit an employee, enter their confirmed email,
+   choose English or Spanish, and check the consent box only if they agreed.
+   Start with your own test address. A blank email or unchecked box means no sends.
+4. Clock in and out. The clock-out message includes the current shift and all
+   worked hours on the Charlotte calendar date of clock-out, including multiple
+   shifts and eligible unpaid meal deductions; an overnight shift's full hours
+   are shown separately. A later shift or manager correction can change totals.
+5. A punch commits before email delivery is attempted; provider errors never
+   undo the punch. A successful submission means Resend accepted the message,
+   not that it reached the inbox. Delivery is best-effort in this first version
+   (no durable retry queue); do not repeat a punch to resend a receipt.
+   Check the provider dashboard for delivery/bounces. Disable the feature flag
+   to stop sending without affecting time tracking.
+
+Emails are only accessible in authenticated manager reports and the server-only
+receipt RPC. The browser receives delivery status, never employee email addresses
+from employee punch responses. New employee change audit entries record that an
+address changed without retaining its old/new value; payroll CSV excludes email.
+No employee email or PIN is sent to logs. The provider receives the employee's
+confirmed address, name and their own punch information, not PINs or payroll pay.
