@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import OrderAccess from "./OrderAccess";
 import { useLanguage } from "@/lib/language";
 import DesktopSidebar from "./DesktopSidebar";
 import MobileHeader from "./MobileHeader";
@@ -12,6 +14,8 @@ interface AppShellProps {
 
 export default function AppShell({ children }: AppShellProps) {
   const { language } = useLanguage();
+  const path = usePathname();
+  const cakeSection = path === "/" || path === "/calendar" || path === "/orders" || path.startsWith("/orders/");
   useEffect(() => { document.documentElement.lang = language; }, [language]);
 
   return (
@@ -22,7 +26,7 @@ export default function AppShell({ children }: AppShellProps) {
         <MobileHeader />
 
         <main className="mx-auto w-full max-w-7xl px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-8">
-          {children}
+          {cakeSection ? <OrderAccess>{children}</OrderAccess> : children}
         </main>
 
         <MobileNavigation />

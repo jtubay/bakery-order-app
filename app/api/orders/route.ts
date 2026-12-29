@@ -1,8 +1,9 @@
+import { requireOrderSession, sameOrigin } from "@/lib/order-auth";
 import { isDesignPhoto } from "@/lib/design-photo";
 import { cents } from "@/lib/order-domain";
 import type { BakeryOrder } from "@/types/order";
 
-const noCache = { "Cache-Control": "no-store" };
+const noCache = { "Cache-Control": "no-store, private" };
 const pageSize = 500;
 const orderColumns = [
   "id", "customer_name", "phone", "email", "order_name", "description", "pickup_date",
@@ -118,6 +119,8 @@ function toOrder(row: OrderRow): BakeryOrder {
 }
 
 export async function GET(request: Request) {
+  const denied = await requireOrderSession(request);
+  if (denied) return denied;
   const photoId = new URL(request.url).searchParams.get("photo");
   try {
     if (photoId !== null) {
@@ -165,7 +168,9 @@ function validVersion(version: unknown): version is string {
 }
 
 export async function POST(request: Request) {
-  if (request.headers.get("Sec-Fetch-Site") === "cross-site") {
+  const denied = await requireOrderSession(request);
+  if (denied) return denied;
+  if (!sameOrigin(request)) {
     return reply({ error: "Invalid request origin." }, 403);
   }
   if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
@@ -218,7 +223,9 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (request.headers.get("Sec-Fetch-Site") === "cross-site") {
+  const denied = await requireOrderSession(request);
+  if (denied) return denied;
+  if (!sameOrigin(request)) {
     return reply({ error: "Invalid request origin." }, 403);
   }
   if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
@@ -234,6 +241,7 @@ export async function DELETE(request: Request) {
     const query = new URLSearchParams({
       id: `eq.${input.id}`,
       updated_at: `eq.${input.expectedUpdatedAt}`,
+      completion_status: "eq.due",
       select: "id",
     });
     const response = await database(query, { method: "DELETE" });

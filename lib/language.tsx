@@ -33,6 +33,17 @@ const spanish: Record<string, string> = {
   "Check status": "Consultar estado",
   "Clock in": "Marcar entrada",
   "Clock out": "Marcar salida",
+  "Start break": "Iniciar descanso",
+  "End your break before clocking out.": "Termina tu descanso antes de marcar salida.",
+  "Sign in to access cake orders.": "Inicia sesión para acceder a los pedidos de pasteles.",
+  "Order sign-in is temporarily unavailable.": "El acceso a pedidos no está disponible temporalmente.",
+  "Unable to sign out. Try again.": "No se pudo cerrar sesión. Intenta de nuevo.",
+  "Checking sign-in…": "Comprobando acceso…",
+  "Cake orders": "Pedidos de pasteles",
+  "Manager": "Gerente",
+  "Account type": "Tipo de cuenta",
+  "Signed in as": "Sesión de",
+  "Session expired. Sign in again.": "La sesión venció. Inicia sesión de nuevo.",
   "Start paid break": "Iniciar descanso pagado",
   "Start unpaid meal": "Iniciar comida no pagada",
   "End break": "Terminar descanso",
@@ -220,7 +231,7 @@ const spanish: Record<string, string> = {
 
 const key = "bakery-language";
 const event = "bakery-language-change";
-let fallback: "en" | "es" = "en";
+let fallback: "en" | "es" = "es";
 
 function subscribe(listener: () => void) {
   window.addEventListener(event, listener);
@@ -233,14 +244,14 @@ function subscribe(listener: () => void) {
 
 function readLanguage() {
   try {
-    return localStorage.getItem(key) === "es" ? "es" : "en";
+    return localStorage.getItem(key) === "en" ? "en" : "es";
   } catch {
     return fallback;
   }
 }
 
 export function useLanguage() {
-  const language = useSyncExternalStore(subscribe, readLanguage, () => "en");
+  const language = useSyncExternalStore(subscribe, readLanguage, () => "es");
   return {
     language,
     locale: language === "es" ? "es-US" : "en-US",

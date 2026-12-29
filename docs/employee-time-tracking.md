@@ -1,7 +1,6 @@
 # Employee time tracking
 
-This feature adds `/staff` (employee clock), `/managers` (manager-only sign-in and reports), and `POST /api/staff`. It does not change the cake
-orders API, data model, storage settings, or existing database tables.
+This feature adds `/staff` (employee clock), `/managers` (manager-only sign-in and reports), and `POST /api/staff`. Cake orders require a separate authenticated session using those same account credentials.
 Keep Square for payments/tips and use the exported hours with your payroll provider.
 
 ## Preview setup (before production)
@@ -48,9 +47,9 @@ Keep Square for payments/tips and use the exported hours with your payroll provi
    stay in memory and clear on sign-out, navigating away from `/managers`,
    or five minutes of inactivity (including time in a hidden browser tab). No credential is placed in local storage or the URL.
 5. Test on two devices: clock in, attempt a duplicate clock-in, start/end a
-   paid break, start/end a meal, clock out, load the week, correct a timecard
+   break, clock out, load the week, correct a timecard
    with a reason, inspect audit history and download CSV. Check with an employee
-   PIN that report requests are rejected. Verify cake ordering still works.
+   PIN that report requests are rejected. Verify cake ordering still works with both roles after the order-access migration below.
 6. After review and approval, repeat the migration and manager provisioning
    in the production project, set the production feature flag, and redeploy.
    Never use the production database for preview dummy records.
@@ -64,9 +63,9 @@ Keep Square for payments/tips and use the exported hours with your payroll provi
   They are not final gross wages and do not calculate overtime premiums, taxes,
   tips or other payroll adjustments. Calculate all required wages and adjustments
   separately using your payroll provider before paying employees.
-- Breaks are paid by default. A separately selected unpaid meal is deducted
-  only if completed and at least 30 minutes long. Managers should verify the
-  employee was fully relieved of duty and correct the break if necessary.
+- New employee-clock breaks are paid. Historical unpaid meals and explicit
+  manager timecard corrections retain the existing calculation: deduct only
+  completed unpaid meals of at least 30 minutes. Review corrections with payroll.
 - Rates are snapshotted at clock-in. A missing historical shift added by a
   manager uses the employee's current hourly rate. Review manual corrections
   after a wage change; rate correction is not supported by the UI.
@@ -89,14 +88,13 @@ Keep Square for payments/tips and use the exported hours with your payroll provi
   to report a lockout; production may benefit from additional edge rate limits
   or restricting the app to the store's devices/network.
 - Employee PINs are salted bcrypt hashes. Managers use longer passwords.
-  Always use HTTPS. Do not reuse Square PINs. The existing cake order API
-  has not been authenticated by this feature: follow the existing README's
-  protected-deployment guidance for order data.
+  Always use HTTPS. Do not reuse Square PINs. The cake-order API validates a server-side session on every request.
+  Keep the preview restricted to authorized testers.
 
 ## Recovery
 
-If needed, disable STAFF_TIME_TRACKING_ENABLED and redeploy; orders remain
-unchanged. Keep the staff tables for audit/payroll retention. Do not drop
+Disabling STAFF_TIME_TRACKING_ENABLED also disables order sign-in and access;
+keep the flag enabled for any deployment using the authenticated order UI. Keep the staff tables for audit/payroll retention. Do not drop
 tables with real employee records merely to roll back the UI.
 
 ## Verification
@@ -182,11 +180,39 @@ retrying a failed/uncertain send to avoid duplicates. No additional SQL
 migration is needed for payroll print/email. The employee-contact migration
 is still required for employee receipts.
 
-## Future app-wide authentication
+## Cake-order authentication (required before deploying this update)
 
-Before opening the deployment to staff/public access, implement server-enforced
-sessions and role checks for all order reads, creation, edits, deletions and
-photo access; protect the pages as well as their API routes. Keep the
-employee clock and manager reports separated by role. Until then restrict
-deployment access to authorized testers; the order API is not protected by
-staff login. Do not treat the UI alone as an access boundary.
+After both staff migrations, run
+[20261229000000_order_access.sql](../supabase/migrations/20261229000000_order_access.sql)
+once in the target preview database's SQL Editor. It adds a session table,
+service-role-only session lookup/revocation, and extends the existing password/PIN
+RPC. It does not recreate or reset employee accounts, email preferences, shifts,
+or payroll history. If public.orders exists, it enables RLS and removes direct
+browser-role grants; the API continues using SUPABASE_SECRET_KEY. If the orders
+table is created later, enable RLS and revoke anon/authenticated/public grants
+before storing customer data. Keep NEXT_PUBLIC_ORDERS_STORAGE=supabase for shared
+production orders; browser-local mode is for dummy data only.
+
+- Employees and managers sign into the cake dashboard using their existing
+  respective credentials, without creating a clock event. Order sessions expire
+  after 30 minutes; sign-out revokes the token. PIN resets, role changes and
+  account deactivation revoke existing sessions. No additional env vars are
+  required beyond the existing staff and order configuration.
+- Today, orders (including photo, create, update and delete) and calendar require
+  sign-in. Unauthenticated order API requests receive 401; unavailable auth
+  fails closed. Completed orders cannot be deleted.
+- The public-facing clock screen still requires PIN for each punch; the manager
+  dashboard still authenticates each report command and keeps its independent
+  short idle timeout. A cake-order session does not itself authorize payroll.
+- New browser sessions default to Spanish unless an explicit English preference
+  was saved. The language toggle is available on every page.
+- Test in preview: sign in as an existing employee and manager, create, edit,
+  view and delete **dummy** pending orders; verify direct GET/POST/DELETE and
+  photo requests without a cookie return 401. Sign out, attempt the old cookie,
+  reset the test employee PIN, deactivate/reactivate the test account, and verify
+  prior sessions are rejected. Verify anonymous/authenticated direct Supabase
+  orders access is denied, then exercise staff breaks and payroll. Run
+  tests/staff-order-session-smoke.sql on a disposable database only.
+- Apply this migration to production after approval and before merging/deploying
+  the authenticated UI. Missing migration or staff configuration blocks cake
+  access intentionally. Do not use production records for preview acceptance.

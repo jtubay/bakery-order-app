@@ -16,7 +16,7 @@ export default function RootLayout({
   children,
 }: Readonly<RootLayoutProps>) {
   return (
-    <html lang="en">
+    <html lang="es">
       <body>
         <AppShell>{children}</AppShell>
       </body>

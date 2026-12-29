@@ -2,7 +2,7 @@ import { payrollCsv, payrollEmail, payrollRecipient, staffReceiptEmail, type Ema
 
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers });
-const employeeActions = new Set(["status", "clock_in", "clock_out", "paid_break", "meal_break", "end_break"]);
+const employeeActions = new Set(["status", "clock_in", "clock_out", "paid_break", "end_break"]);
 const managerActions = new Set(["report", "save_employee", "correct_shift", "export", "email_payroll"]);
 
 

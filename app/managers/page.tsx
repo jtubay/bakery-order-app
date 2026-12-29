@@ -9,7 +9,7 @@ import { addCalendarDays, mondayInCharlotte, payrollSummary, shiftHours, type Au
 
 const employeeActions = [
   ["status", "Check status"], ["clock_in", "Clock in"], ["clock_out", "Clock out"],
-  ["paid_break", "Start paid break"], ["meal_break", "Start unpaid meal"], ["end_break", "End break"],
+  ["paid_break", "Start break"], ["meal_break", "Start unpaid meal"], ["end_break", "End break"],
 ] as const;
 const actionLabels: Record<string, string> = {
   ...Object.fromEntries(employeeActions), save_employee: "Save employee", correct_shift: "Correct shift",

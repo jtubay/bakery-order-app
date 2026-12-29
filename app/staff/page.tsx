@@ -6,7 +6,7 @@ import { command, panel, input, secondary, type Credentials } from "@/lib/staff-
 
 const employeeActions = [
   ["status", "Check status"], ["clock_in", "Clock in"], ["clock_out", "Clock out"],
-  ["paid_break", "Start paid break"], ["meal_break", "Start unpaid meal"], ["end_break", "End break"],
+  ["paid_break", "Start break"], ["end_break", "End break"],
 ] as const;
 
 export default function StaffPage() {
@@ -53,7 +53,7 @@ export default function StaffPage() {
         {employeeActions.map(([action, name]) => <button key={action} className={action === "clock_in" ? "rounded-xl bg-green-700 px-4 py-4 font-semibold text-white disabled:opacity-50" : action === "clock_out" ? "rounded-xl bg-[var(--maroon)] px-4 py-4 font-semibold text-white disabled:opacity-50" : secondary}
           disabled={busy || !/^[a-z0-9_-]{2,32}$/i.test(code.trim()) || !/^\d{6,8}$/.test(secret)} onClick={() => punchAction(action)}>{t(name)}</button>)}
       </div>
-      <p className="text-sm text-[var(--muted)]">{t("End your break before clocking out. Breaks shorter than 30 minutes are counted as paid.")}</p>
+      <p className="text-sm text-[var(--muted)]">{t("End your break before clocking out.")}</p>
       {punch && <div role="status" className="rounded-xl bg-green-100 p-4 text-green-900"><strong>{punch.name} · {t(punch.status)}</strong><p>{dateTime(punch.at)}</p>{punch.emailReceipt && <p className="text-sm mt-1">{t(punch.emailReceipt === "accepted" ? "Email receipt submitted." : punch.emailReceipt === "failed" ? "Punch saved. Email receipt could not be confirmed." : "Punch saved. Email receipts are not enabled.")}</p>}</div>}
     </section>
   </div>;
