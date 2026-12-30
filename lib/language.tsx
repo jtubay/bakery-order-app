@@ -181,6 +181,8 @@ const spanish: Record<string, string> = {
   "Order description": "Descripción del pedido",
   "Pickup date": "Fecha de entrega",
   "Pickup time (Charlotte)": "Hora de entrega (Charlotte)",
+  "Total price": "Precio total",
+  "Amount paid": "Monto pagado",
   "Total price ($)": "Precio total ($)",
   "Amount paid ($)": "Monto pagado ($)",
   "Cake size": "Tamaño del pastel",
