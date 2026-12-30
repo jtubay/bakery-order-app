@@ -30,11 +30,25 @@ function read() {
 const serverState = { orders: EMPTY, error: "", ready: false };
 const shared = process.env.NEXT_PUBLIC_ORDERS_STORAGE === "supabase";
 let refreshVersion = 0;
+export const orderAuthExpired = "bakery-order-auth-expired";
+export function clearOrderCache() {
+  refreshVersion++;
+  if (shared) state = serverState;
+  listeners.forEach(fn => fn());
+}
+function requireSignedIn(response: Response) {
+  if (response.status === 401) {
+    clearOrderCache();
+    window.dispatchEvent(new Event(orderAuthExpired));
+    throw new Error("Session expired. Sign in again.");
+  }
+}
 
 async function refreshOrders() {
   const version = ++refreshVersion;
   try {
     const response = await fetch("/api/orders", { cache: "no-store" });
+    requireSignedIn(response);
     if (!response.ok) throw new Error("Unable to load shared orders.");
     const orders: BakeryOrder[] = await response.json();
     if (version !== refreshVersion) return;
@@ -54,7 +68,11 @@ function subscribeShared(fn: () => void) {
   }
   return () => {
     listeners.delete(fn);
-    if (listeners.size === 0) window.removeEventListener("focus", refreshOrders);
+    if (listeners.size === 0) {
+      window.removeEventListener("focus", refreshOrders);
+      refreshVersion++;
+      state = serverState;
+    }
   };
 }
 
@@ -73,6 +91,7 @@ export async function saveOrder(order: BakeryOrder, expectedUpdatedAt?: string) 
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ order, expectedUpdatedAt }),
     });
+    requireSignedIn(response);
     const result = await response.json();
     if (!response.ok) {
       if (response.status === 409) void refreshOrders();
@@ -97,16 +116,18 @@ export async function saveOrder(order: BakeryOrder, expectedUpdatedAt?: string) 
   listeners.forEach(fn => fn());
 }
 
-export async function deleteOrder(id: string, expectedUpdatedAt: string) {
+export async function deleteOrder(id: string, expectedUpdatedAt: string | undefined) {
   if (shared) {
     const response = await fetch("/api/orders", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, expectedUpdatedAt }),
     });
+    requireSignedIn(response);
     if (response.status === 409) {
       void refreshOrders();
-      throw new Error("Order changed or was deleted. Refresh and try again.");
+      const result = await response.json().catch(() => null);
+      throw new Error(result?.error ?? "Unable to delete order.");
     }
     if (!response.ok) throw new Error("Unable to delete order.");
     await refreshOrders();
@@ -119,6 +140,7 @@ export async function deleteOrder(id: string, expectedUpdatedAt: string) {
   if (!existing || existing.updatedAt !== expectedUpdatedAt) {
     throw new Error("Order changed or was deleted. Refresh and try again.");
   }
+  if (existing.completionStatus === "done") throw new Error("Only pending orders can be deleted.");
   localStorage.setItem(KEY, JSON.stringify(current.orders.filter(order => order.id !== id)));
   listeners.forEach(fn => fn());
 }
@@ -128,6 +150,7 @@ export async function loadDesignPhoto(order: BakeryOrder, signal: AbortSignal) {
   if (!shared) return order.designPhoto ?? null;
   const query = new URLSearchParams({ photo: order.id });
   const response = await fetch(`/api/orders?${query}`, { cache: "no-store", signal });
+  requireSignedIn(response);
   if (!response.ok) throw new Error("Unable to load the photo.");
   const { photo } = await response.json();
   return photo as string | null;

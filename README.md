@@ -33,8 +33,8 @@ Create a feature branch for changes and open a pull request. Do not merge until 
 For a protected preview deployment, set `NEXT_PUBLIC_ORDERS_STORAGE=supabase`,
 `SUPABASE_URL` to the project's API URL, and `SUPABASE_SECRET_KEY` to a
 server-only Supabase secret key. Configure the variables for **Preview** and
-redeploy. Use dummy orders. Access to this deployment must be restricted at the
-hosting layer while the app has no employee sign-in.
+redeploy. Use dummy orders. Keep preview deployment access restricted to authorized testers. Apply the
+staff migrations and order-access migration before testing sign-in.
 
 The pilot expects the Supabase `public.orders` table, including the generated
 `payment_status` column, and read/write grants for `service_role`. Existing
@@ -46,3 +46,11 @@ Apply [the design photo migration](supabase/migrations/20261207000000_add_order_
 in the pilot project's Supabase SQL editor before testing shared photo uploads.
 The app compresses one optional JPEG reference per order and stores it with
 the order, so replacing or deleting the order also removes the previous photo.
+
+## Employee time tracking and cake-order access
+
+See [employee time tracking setup and payroll assumptions](docs/employee-time-tracking.md)
+for the separate Supabase migration, manager account provisioning, Vercel
+feature flag, preview acceptance tests and payroll export limitations.
+Cake order access uses the existing employee code/PIN or manager code/password.
+The new order-access migration must be applied before deploying this branch.

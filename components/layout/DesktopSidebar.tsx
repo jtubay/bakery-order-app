@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarDays,
+  Clock,
   ClipboardList,
   Home,
   PlusCircle,
@@ -33,6 +34,7 @@ const navigation = [
     href: "/orders/new",
     icon: PlusCircle,
   },
+  { label: "Staff", href: "/staff", icon: Clock },
 ];
 
 export default function DesktopSidebar() {
