@@ -55,9 +55,9 @@ export default function BakeList({ orders, startDate }: { orders: BakeryOrder[];
                   <th scope="col" className="py-2 text-right">{t("Amount paid")}</th>
                 </tr>
               </thead>
-              <tbody>
-                {dailyOrders.map(order => (
-                  <tr key={order.id} className="break-inside-avoid border-b border-[var(--border)]">
+              {dailyOrders.map(order => (
+                <tbody key={order.id} className="break-inside-avoid border-b border-[var(--border)]">
+                  <tr>
                     <td className="break-all py-2 pr-3">{order.orderName}</td>
                     <td className="whitespace-nowrap py-2 pr-3">{order.phone || "—"}</td>
                     <td className="break-all py-2 pr-3">{order.cakeSize || t("Not specified")}</td>
@@ -65,8 +65,16 @@ export default function BakeList({ orders, startDate }: { orders: BakeryOrder[];
                     <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums">{formatCurrency(order.totalPrice, locale)}</td>
                     <td className="whitespace-nowrap py-2 text-right tabular-nums">{formatCurrency(order.amountPaid, locale)}</td>
                   </tr>
-                ))}
-              </tbody>
+                  {order.description?.trim() && (
+                    <tr>
+                      <td colSpan={6} className="pb-3 align-top whitespace-pre-wrap [overflow-wrap:anywhere]">
+                        <span className="font-semibold">{t("Order description")}: </span>
+                        {order.description}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              ))}
             </table>
           </div>
         ))}
