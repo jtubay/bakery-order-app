@@ -71,10 +71,11 @@ Keep Square for payments/tips and use the exported hours with your payroll provi
   after a wage change; rate correction is not supported by the UI.
 - Open shifts appear as provisional totals but block CSV export. An employee
   must end any active break before clocking out. Managers can add a missing
-  shift or correct a full shift and its breaks with a required reason. Enter
-  timestamps with explicit offsets to avoid ambiguous DST times (-05:00 in
-  Charlotte winter, -04:00 in summer); corrections must not overlap and must
-  end in the past.
+  shift or correct a full shift and its breaks with a required reason. Use the
+  date/time pickers for the actual Charlotte (Eastern) wall time, even on a
+  device in another time zone. Nonexistent spring-forward times are rejected;
+  repeated fall-back hours require choosing the first or second occurrence.
+  Corrections must not overlap and must end in the past.
 - Audit history records punches, employee changes (without credential hashes)
   and timecard corrections including before/after values and actor code.
   Records cannot be changed by the UI. The SQL editor/service administrator

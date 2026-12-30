@@ -116,7 +116,7 @@ export async function saveOrder(order: BakeryOrder, expectedUpdatedAt?: string) 
   listeners.forEach(fn => fn());
 }
 
-export async function deleteOrder(id: string, expectedUpdatedAt: string) {
+export async function deleteOrder(id: string, expectedUpdatedAt: string | undefined) {
   if (shared) {
     const response = await fetch("/api/orders", {
       method: "DELETE",
@@ -126,7 +126,8 @@ export async function deleteOrder(id: string, expectedUpdatedAt: string) {
     requireSignedIn(response);
     if (response.status === 409) {
       void refreshOrders();
-      throw new Error("Order changed or was deleted. Refresh and try again.");
+      const result = await response.json().catch(() => null);
+      throw new Error(result?.error ?? "Unable to delete order.");
     }
     if (!response.ok) throw new Error("Unable to delete order.");
     await refreshOrders();
@@ -139,6 +140,7 @@ export async function deleteOrder(id: string, expectedUpdatedAt: string) {
   if (!existing || existing.updatedAt !== expectedUpdatedAt) {
     throw new Error("Order changed or was deleted. Refresh and try again.");
   }
+  if (existing.completionStatus === "done") throw new Error("Only pending orders can be deleted.");
   localStorage.setItem(KEY, JSON.stringify(current.orders.filter(order => order.id !== id)));
   listeners.forEach(fn => fn());
 }

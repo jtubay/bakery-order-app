@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "@/lib/language";
 import { command, panel, input, primary, secondary, type Credentials } from "@/lib/staff-client";
 import ManagerOverview from "@/components/staff/ManagerOverview";
+import CharlotteDateTimeField from "@/components/staff/CharlotteDateTimeField";
+import { absoluteTime } from "@/lib/charlotte-time";
 import { addCalendarDays, mondayInCharlotte, payrollSummary, shiftHours, type Audit, type Break, type Employee, type Report, type Shift } from "@/lib/staff-report";
 
 const employeeActions = [
@@ -18,17 +20,6 @@ type DraftEmployee = { code: string; name: string; pin: string; rate: string; ac
 const emptyEmployee = (): DraftEmployee => ({ code: "", name: "", pin: "", rate: "", active: true, email: "", receipts: false, receiptLanguage: "en" });
 type Correction = { code: string; shift?: Shift; started_at: string; ended_at: string; breaks: Break[]; reason: string };
 
-function localIso(value: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZoneName: "longOffset",
-  }).formatToParts(new Date(value));
-  const get = (key: string) => parts.find(p => p.type === key)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}:${get("second")}${get("timeZoneName").replace("GMT", "")}`;
-}
-function isoValid(value: string) {
-  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value));
-}
 function AuditItem({ event }: { event: Audit }) {
   const { t, locale } = useLanguage();
   return <details className="rounded-lg border border-[var(--border)] p-3">
@@ -131,13 +122,13 @@ export default function ManagersPage() {
   }
   function beginCorrection(e: Employee, s?: Shift) {
     setSelectedEmployeeId(e.id);
-    setCorrection({ code: e.code, shift: s, started_at: s ? localIso(s.started_at) : "", ended_at: s?.ended_at ? localIso(s.ended_at) : "",
-      breaks: s?.breaks.map(b => ({ ...b, start: localIso(b.start), end: b.end ? localIso(b.end) : "" })) ?? [], reason: "" });
+    setCorrection({ code: e.code, shift: s, started_at: s?.started_at ?? "", ended_at: s?.ended_at ?? "",
+      breaks: s?.breaks.map(b => ({ ...b, end: b.end ?? "" })) ?? [], reason: "" });
   }
   function correct(e: FormEvent) {
     e.preventDefault();
     if (!manager || !correction) return;
-    if (!isoValid(correction.started_at) || !isoValid(correction.ended_at) || correction.breaks.some(b => !isoValid(b.start) || !isoValid(b.end ?? ""))) { setError("Invalid shift times."); return; }
+    if (!absoluteTime(correction.started_at) || !absoluteTime(correction.ended_at) || correction.breaks.some(b => !absoluteTime(b.start) || !absoluteTime(b.end ?? ""))) { setError("Invalid shift times."); return; }
     void run(async current => {
       await command(manager, "correct_shift", { ...correction, shift: undefined, shift_id: correction.shift?.id, original: correction.shift });
       if (!current()) return;
@@ -250,13 +241,13 @@ export default function ManagersPage() {
           </article>;
         })}
         {correction && <form className="rounded-xl border border-[var(--border)] p-4 space-y-3" onSubmit={correct}>
-          <h3 className="font-semibold">{t("Correct shift")} · {correction.code}</h3>
-          <p className="text-sm text-[var(--muted)]">{t("Enter timestamps with an explicit offset, for example 2026-12-27T08:00:00-05:00 (Charlotte winter).")}</p>
-          <label className="block">{t("Clock in")}<input className={input} required value={correction.started_at} onChange={e => setCorrection({ ...correction, started_at: e.target.value })} /></label>
-          <label className="block">{t("Clock out")}<input className={input} required value={correction.ended_at} onChange={e => setCorrection({ ...correction, ended_at: e.target.value })} /></label>
+          <h3 className="font-semibold">{t(correction.shift ? "Correct shift" : "Add missing shift")} · {correction.code}</h3>
+          <p className="text-sm text-[var(--muted)]">{t("Enter the actual dates and times in Charlotte (Eastern time).")}</p>
+          <CharlotteDateTimeField label="Clock in" value={correction.started_at} onChange={value => setCorrection({ ...correction, started_at: value })} />
+          <CharlotteDateTimeField label="Clock out" value={correction.ended_at} onChange={value => setCorrection({ ...correction, ended_at: value })} />
           {correction.breaks.map((b, i) => <div key={i} className="grid gap-2 sm:grid-cols-2 rounded-lg bg-gray-50 p-3">
-            <label>{t("Break start")}<input className={input} required value={b.start} onChange={e => setCorrection({ ...correction, breaks: correction.breaks.map((x, j) => j === i ? { ...x, start: e.target.value } : x) })} /></label>
-            <label>{t("Break end")}<input className={input} required value={b.end ?? ""} onChange={e => setCorrection({ ...correction, breaks: correction.breaks.map((x, j) => j === i ? { ...x, end: e.target.value } : x) })} /></label>
+            <CharlotteDateTimeField label="Break start" value={b.start} onChange={value => setCorrection({ ...correction, breaks: correction.breaks.map((x, j) => j === i ? { ...x, start: value } : x) })} />
+            <CharlotteDateTimeField label="Break end" value={b.end ?? ""} onChange={value => setCorrection({ ...correction, breaks: correction.breaks.map((x, j) => j === i ? { ...x, end: value } : x) })} />
             <label className="flex items-center gap-2"><input type="checkbox" checked={b.paid} onChange={e => setCorrection({ ...correction, breaks: correction.breaks.map((x, j) => j === i ? { ...x, paid: e.target.checked } : x) })} />{t("Paid break")}</label>
             <button type="button" className={secondary} onClick={() => setCorrection({ ...correction, breaks: correction.breaks.filter((_, j) => j !== i) })}>{t("Remove break")}</button>
           </div>)}
