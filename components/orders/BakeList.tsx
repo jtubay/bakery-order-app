@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useLanguage } from "@/lib/language";
 import { groupByPickupDate } from "@/lib/order-domain";
+import { formatCurrency } from "@/lib/order-utils";
 import type { BakeryOrder } from "@/types/order";
 
 export default function BakeList({ orders, startDate }: { orders: BakeryOrder[]; startDate: string }) {
@@ -41,25 +42,33 @@ export default function BakeList({ orders, startDate }: { orders: BakeryOrder[];
       {!validRange ? <p role="status">{t("Choose an end date on or after the start date.")}</p>
         : !groups.length ? <p>{t("No pickups scheduled.")}</p>
         : groups.map(({ date, orders: dailyOrders }) => (
-          <table key={date} className="w-full text-left">
-            <caption className="pb-2 text-left font-semibold">{dateLabel(date)}</caption>
-            <thead>
-              <tr className="border-b border-[var(--border)]">
-                <th scope="col" className="py-2 pr-3">{t("Order name")}</th>
-                <th scope="col" className="py-2 pr-3">{t("Size")}</th>
-                <th scope="col" className="py-2">{t("Flavor")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dailyOrders.map(order => (
-                <tr key={order.id} className="break-inside-avoid border-b border-[var(--border)]">
-                  <td className="break-all py-2 pr-3">{order.orderName}</td>
-                  <td className="break-all py-2 pr-3">{order.cakeSize || t("Not specified")}</td>
-                  <td className="break-all py-2">{order.flavor || t("Not specified")}</td>
+          <div key={date} className="overflow-x-auto print:overflow-visible">
+            <table className="w-full min-w-[36rem] text-left print:min-w-0 print:text-[10pt]">
+              <caption className="pb-2 text-left font-semibold">{dateLabel(date)}</caption>
+              <thead>
+                <tr className="border-b border-[var(--border)]">
+                  <th scope="col" className="py-2 pr-3">{t("Order name")}</th>
+                  <th scope="col" className="py-2 pr-3">{t("Phone")}</th>
+                  <th scope="col" className="py-2 pr-3">{t("Size")}</th>
+                  <th scope="col" className="py-2 pr-3">{t("Flavor")}</th>
+                  <th scope="col" className="py-2 pr-3 text-right">{t("Total price")}</th>
+                  <th scope="col" className="py-2 text-right">{t("Amount paid")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {dailyOrders.map(order => (
+                  <tr key={order.id} className="break-inside-avoid border-b border-[var(--border)]">
+                    <td className="break-all py-2 pr-3">{order.orderName}</td>
+                    <td className="whitespace-nowrap py-2 pr-3">{order.phone || "—"}</td>
+                    <td className="break-all py-2 pr-3">{order.cakeSize || t("Not specified")}</td>
+                    <td className="break-all py-2 pr-3">{order.flavor || t("Not specified")}</td>
+                    <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums">{formatCurrency(order.totalPrice, locale)}</td>
+                    <td className="whitespace-nowrap py-2 text-right tabular-nums">{formatCurrency(order.amountPaid, locale)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ))}
     </section>
   );
